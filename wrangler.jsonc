@@ -1,0 +1,10 @@
+{
+  "name":"airparcel",
+  "main":"worker.mjs",
+  "compatibility_date":"2026-06-01",
+  "workers_dev":true,
+  "build":{"command":"node build-assets.mjs"},
+  "assets":{"directory":"./.cf-public"},
+  "durable_objects":{"bindings":[{"name":"PAIRING","class_name":"Pairing"}]},
+  "migrations":[{"tag":"v1","new_sqlite_classes":["Pairing"]}]
+}

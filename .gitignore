@@ -1,0 +1,8 @@
+.cf-tools/
+.cf-public/
+.wrangler/
+node_modules/
+.dev.vars*
+.env*
+*.zip
+*.png
