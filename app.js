@@ -32,17 +32,23 @@ $('generate').onclick=()=>{
 }
 $('join').onsubmit=e=>{
   e.preventDefault()
+  if($('join').hidden)return
   const id=$('code').value.trim()
   if(!/^[0-9]{4}$/.test(id))return $('code').reportValidity()
   transfer(null,id)
 }
 $('code').oninput=()=>{
-  $('code').setCustomValidity(/^[0-9]{4}$/.test($('code').value.trim())?'':'Enter the 4-digit code.')
+  const input=$('code')
+  input.value=input.value.trim()
+  const valid=/^[0-9]{4}$/.test(input.value)
+  input.setCustomValidity(valid?'':'Enter the 4-digit code.')
+  if(valid)$('join').requestSubmit()
 }
 async function transfer(items,id,message){
   const panel=$(items?'sending':'receiving'), form=items?'compose':'join'
   const controller=new AbortController()
-  let pc,dc,timer,ended=false,writer,url
+  let pc,dc,timer,ended=false,writer
+  const downloads=[]
   show(form,false)
   panel.hidden=false
   function add(tag,value){
@@ -59,7 +65,11 @@ async function transfer(items,id,message){
   }
   function reset(){
     stop()
-    if(url)URL.revokeObjectURL(url)
+    for(const link of downloads)URL.revokeObjectURL(link.href)
+    if(!items){
+      $('code').value=''
+      $('code').setCustomValidity('')
+    }
     panel.replaceChildren()
     panel.hidden=true
     show(form,true)
@@ -68,6 +78,7 @@ async function transfer(items,id,message){
     panel.replaceChildren()
     add('h3',title)
     if(description)add('p',description)
+    for(const link of downloads)panel.append(link)
     if(active)button('Cancel',reset,'secondary')
   }
   function stop(){
@@ -116,19 +127,12 @@ async function transfer(items,id,message){
     const offer=()=>{
       const file=items[index]
       send({name:file.name,size:file.size,message:!!message,last:index===items.length-1})
-      screen('Connected','Waiting for the receiver to accept '+file.name)
+      screen('Connected','Preparing '+file.name)
     }
     c.onopen=()=>{
       clearTimeout(timer)
-      if(items){
-        const words=['Mango','Panda','Sunset','River','Cactus','Tiger','Ocean','Apple','Lemon','Cloud','Forest','Rose','Peach','Rocket','Moon','Star']
-        const word=words[crypto.getRandomValues(new Uint8Array(1))[0]%words.length]
-        send({word})
-        screen('Confirm receiver', 'Allow only if the receiver sees the same word.',false)
-        add('h2',word)
-        button('Allow',()=>{state='ready';offer()})
-        button('Decline',reset,'secondary')
-      }else screen('Connected','Waiting for confirmation…')
+      if(items)offer()
+      else screen('Connected','Preparing transfer…')
     }
     c.onclose=()=>fail()
     function begin(file){
@@ -147,12 +151,11 @@ async function transfer(items,id,message){
       }
       if(offset===file.size)send({end:true})
     }
-    async function accept(){
+    async function accept(stream=false){
       if(state!=='pending')return
       state='choosing'
       try{
-        if(url){URL.revokeObjectURL(url);url=null}
-        if(!info.message&&window.showSaveFilePicker){
+        if(stream){
           const handle=await showSaveFilePicker({suggestedName:info.name.replace(/[\\/:*?"<>|]/g,'_')})
           if(ended)return
           writer=await handle.createWritable()
@@ -164,7 +167,7 @@ async function transfer(items,id,message){
         send({ready:true})
       }catch(err){if(err.name==='AbortError')state='pending';else fail(err)}
     }
-    let state=items?'approval':'verify'
+    let state=items?'ready':'offer'
     async function handle(data){
       if(ended)return
       if(typeof data!=='string'){
@@ -196,15 +199,14 @@ async function transfer(items,id,message){
           }
           else {state='ready';offer()}
         }else throw Error('Unexpected response.')
-      }else if(state==='verify' && typeof m.word==='string'){
-        state='offer'
-        screen(m.word,'Tell the sender this word and ask them to tap Allow.')
       }else if(state==='offer'&&typeof m.name==='string'&&Number.isSafeInteger(m.size)&&m.size>=0){
         info=m
         state='pending'
-        screen(m.message?'Incoming text':'Incoming file',m.name+' · '+bytes(m.size))
-        if(!m.message&&!window.showSaveFilePicker)add('p','This browser buffers the file in memory. For large files use desktop Chrome or Edge on HTTPS.')
-        button(m.message?'Show text':'Save file',accept)
+        // Keep large transfers out of RAM when direct disk writes are available.
+        if(!m.message && m.size>=64*1024*1024 && window.showSaveFilePicker){
+          screen('Choose a save location',m.name+' · '+bytes(m.size))
+          button('Save file',()=>accept(true))
+        }else await accept()
       }else if(state==='data'&&m.end&&offset===info.size){
         const buffered=!writer
         if(writer){await writer.close();writer=null}
@@ -220,12 +222,14 @@ async function transfer(items,id,message){
             copy(value)
             saved()
           }else{
-            url=URL.createObjectURL(blob)
-            screen('File received',info.name,false)
+            screen('File received','If the download did not start, use the link below.',false)
             const a=add('a','Download '+info.name)
-            a.href=url;a.download=info.name
-            if(info.last)saved()
-            else button('Continue to next file',saved)
+            a.href=URL.createObjectURL(blob)
+            a.download=info.name
+            a.style.display='block'
+            downloads.push(a)
+            a.click()
+            saved()
           }
         }else{
           screen('File saved',info.name,false)
@@ -260,7 +264,7 @@ async function transfer(items,id,message){
           const m=JSON.parse(line)
           if(m.id){
             id=m.id;key=m.key
-            screen('Your share code','Use within 5 minutes. Keep this tab open.',false)
+            screen('Your share code','Anyone with this code can receive immediately. Keep this tab open. Expires in 5 minutes.',false)
             const input=add('input','')
             input.readOnly=true
             input.value=id
