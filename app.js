@@ -287,9 +287,13 @@ async function transfer(items,id,message){
     }
   }catch(err){fail(err)}
 }
-if(/^#[A-Z2-9]{10}$/.test(location.hash)){
+function receiveLink(){
+  if(!/^#[A-Z2-9]{10}$/.test(location.hash) || $('join').hidden)return
   $('code').value=location.hash.slice(1)
+  $('code').setCustomValidity('')
   history.replaceState(null,'','/')
   $('join').requestSubmit()
   $('receiving').scrollIntoView({block:'center'})
 }
+window.addEventListener('hashchange',receiveLink)
+receiveLink()
