@@ -1,6 +1,10 @@
 const $=id=>document.getElementById(id)
 const show=(id,visible)=>$(id).hidden=!visible
-const bytes=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(1)+' MB'
+function bytes(n){
+  const units=['B','KB','MB','GB','TB','PB']
+  const i=Math.min(units.length-1,Math.floor(Math.log2(Math.max(n,1))/10))
+  return (n/1024**i).toFixed(i===0?0:i>=3?2:1)+' '+units[i]
+}
 $('help').onclick=()=>document.querySelector('dialog').showModal()
 $('close').onclick=()=>document.querySelector('dialog').close()
 let files=[], textMode=false
@@ -47,7 +51,7 @@ $('code').oninput=()=>{
 async function transfer(items,id,message){
   const panel=$(items?'sending':'receiving'), form=items?'compose':'join'
   const controller=new AbortController()
-  let pc,dc,timer,ended=false,writer
+  let pc,dc,timer,meterTimer,ended=false,writer
   const downloads=[]
   show(form,false)
   panel.hidden=false
@@ -75,6 +79,7 @@ async function transfer(items,id,message){
     show(form,true)
   }
   function screen(title,description,active=true){
+    clearInterval(meterTimer)
     panel.replaceChildren()
     add('h3',title)
     if(description)add('p',description)
@@ -83,6 +88,7 @@ async function transfer(items,id,message){
   }
   function stop(){
     ended=true
+    clearInterval(meterTimer)
     clearTimeout(timer)
     controller.abort()
     pc?.close()
@@ -122,7 +128,7 @@ async function transfer(items,id,message){
   function channel(c){
     dc=c
     c.binaryType='arraybuffer'
-    let index=0,info,offset,chunks,progress,ack=0
+    let index=0,info,offset,chunks,ack=0,started,totalBytes=0,totalTime=0
     const send=obj=>c.send(JSON.stringify(obj))
     const offer=()=>{
       const file=items[index]
@@ -137,10 +143,42 @@ async function transfer(items,id,message){
     c.onclose=()=>fail()
     function begin(file){
       offset=ack=0
-      screen(items?'Sending':'Receiving',file.name+' · '+bytes(file.size))
-      progress=add('progress','')
-      progress.max=file.size||1
-      progress.value=0
+      screen(items?'Sending':'Receiving',file.name,false)
+      const meter=add('div','')
+      meter.className='meter'
+      const percent=add('strong','')
+      const speed=add('span','')
+      const bar=add('progress','')
+      bar.setAttribute('aria-label','File transfer progress')
+      bar.max=file.size||1
+      const amount=add('small','')
+      meter.append(percent,speed,bar,amount)
+      button('Cancel',reset,'secondary')
+      started=performance.now()
+      const samples=[[started,0]]
+      function refresh(){
+        const now=performance.now()
+        const count=items?ack:offset
+        samples.push([now,count])
+        while(samples.length>2 && samples[1][0]<=now-2000)samples.shift()
+        const [time,previous]=samples[0]
+        const rate=(count-previous)*1000/Math.max(1,now-time)
+        bar.value=count
+        percent.textContent=(Math.floor(count*1000/bar.max)/10)+'%'
+        speed.textContent=bytes(rate)+'/s'
+        amount.textContent=bytes(count)+' of '+bytes(file.size)+(items?' sent':' received')
+      }
+      refresh()
+      meterTimer=setInterval(refresh,250)
+    }
+    function finishFile(size){
+      clearInterval(meterTimer)
+      totalBytes+=size
+      totalTime+=Math.max(1,performance.now()-started)
+    }
+    function summary(){
+      const avg=bytes(totalBytes*1000/totalTime)
+      add('p','100% · '+bytes(totalBytes)+(items?' sent':' received')+' · '+avg+'/s average').className='summary'
     }
     async function pump(){
       const file=items[index]
@@ -175,7 +213,6 @@ async function transfer(items,id,message){
         if(writer)await writer.write(data)
         else chunks.push(data)
         offset+=data.byteLength
-        progress.value=offset
         if(offset-ack>=262144&&offset<info.size){ack=offset;send({ack})}
         return
       }
@@ -186,12 +223,14 @@ async function transfer(items,id,message){
           begin(items[index])
           await pump()
         }else if(state==='sending'&&Number.isSafeInteger(m.ack)&&m.ack>ack&&m.ack<=offset){
-          ack=progress.value=m.ack
+          ack=m.ack
           if(offset<items[index].size)await pump()
         }else if(state==='sending'&&m.saved&&offset===items[index].size){
+          finishFile(items[index].size)
           if(++index===items.length){
             send({done:true})
             screen('Transfer complete','You can close this tab.',false)
+            summary()
             button('Send again',reset)
             ended=true
             controller.abort()
@@ -210,6 +249,7 @@ async function transfer(items,id,message){
       }else if(state==='data'&&m.end&&offset===info.size){
         const buffered=!writer
         if(writer){await writer.close();writer=null}
+        finishFile(info.size)
         state=info.last?'done':'offer'
         const saved=()=>send({saved:true})
         if(buffered){
@@ -237,6 +277,7 @@ async function transfer(items,id,message){
         }
       }else if(state==='done'&&m.done){
         stop()
+        summary()
         button('Receive again',reset,'secondary')
       }else throw Error('Incomplete or invalid transfer.')
     }
