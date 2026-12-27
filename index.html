@@ -28,12 +28,12 @@
 <button class="primary" id="generate">Get share code <b>→</b></button></div>
 <div id="sending" hidden></div></section>
 <section><h2><svg><use href="#down"/></svg>Receive</h2>
-<form id="join"><label for="code">Enter the code from the sender</label><input id="code" placeholder="XXXXX-XXXXX" autocomplete="off" spellcheck="false" required>
+<form id="join"><label for="code">Enter the 4-digit code from the sender</label><input id="code" placeholder="0000" inputmode="numeric" pattern="[0-9]{4}" autocomplete="off" spellcheck="false" required>
 <button class="primary">Receive <svg><use href="#down"/></svg></button>
 <div class="tip"><svg><use href="#info"/></svg>Keep both devices online and this page open until the transfer is complete.</div></form>
 <div id="receiving" hidden></div></section>
 </div>
 <footer><span><svg><use href="#lock"/></svg>Encrypted transfer</span><i></i><span><svg viewBox="0 0 24 24"><path d="M3 3l18 18M7 7a6 6 0 0 0 0 12h9m4-2a5 5 0 0 0-3-9A7 7 0 0 0 10 4"/></svg>No cloud storage</span><i></i><span><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg>No sign-up</span></footer>
 </main>
-<dialog><h2>How it works</h2><p>1. Choose files or type text, then get a share code.</p><p>2. Give the code privately to one person. Anyone with it can claim the transfer once.</p><p>3. Open this site on the other device, scan the QR code or enter the code and select Receive. Save each file when prompted.</p><p>Keep both tabs open. Closing the sender ends the session. Direct connections can fail on restrictive networks. For large files, use desktop Chrome or Edge over HTTPS or localhost to save directly to disk.</p><button class="primary" id="close">Got it</button></dialog>
+<dialog><h2>How it works</h2><p>1. Choose files or type text, then get a share code.</p><p>2. Give the 4-digit code privately to one person. It expires in 5 minutes. Compare the word shown on both devices and tap Allow on the sender.</p><p>3. Open this site on the other device, scan the QR code or enter the code and select Receive. Save each file when prompted.</p><p>Keep both tabs open. Closing the sender ends the session. Direct connections can fail on restrictive networks. For large files, use desktop Chrome or Edge over HTTPS or localhost to save directly to disk.</p><button class="primary" id="close">Got it</button></dialog>
 </body></html>

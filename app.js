@@ -32,12 +32,12 @@ $('generate').onclick=()=>{
 }
 $('join').onsubmit=e=>{
   e.preventDefault()
-  const id=$('code').value.replace(/[\s-]/g,'').toUpperCase()
-  if(!/^[A-Z2-9]{10}$/.test(id))return $('code').reportValidity()
+  const id=$('code').value.trim()
+  if(!/^[0-9]{4}$/.test(id))return $('code').reportValidity()
   transfer(null,id)
 }
 $('code').oninput=()=>{
-  $('code').setCustomValidity(/^[A-Z2-9]{10}$/i.test($('code').value.replace(/[\s-]/g,''))?'':'Enter all 10 characters of the share code.')
+  $('code').setCustomValidity(/^[0-9]{4}$/.test($('code').value.trim())?'':'Enter the 4-digit code.')
 }
 async function transfer(items,id,message){
   const panel=$(items?'sending':'receiving'), form=items?'compose':'join'
@@ -88,6 +88,8 @@ async function transfer(items,id,message){
   }
   async function post(path,data){
     const r=await fetch('/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:controller.signal})
+    if(r.status===429)throw Error('Too many incorrect codes. Wait a minute and try again.')
+    if(r.status===503)throw Error('Server busy. Try again in a minute.')
     if(!r.ok)throw Error('Code unavailable. Check it or ask for a new one.')
     return r
   }
@@ -118,8 +120,15 @@ async function transfer(items,id,message){
     }
     c.onopen=()=>{
       clearTimeout(timer)
-      if(items)offer()
-      else screen('Connected','Waiting for the sender…')
+      if(items){
+        const words=['Mango','Panda','Sunset','River','Cactus','Tiger','Ocean','Apple','Lemon','Cloud','Forest','Rose','Peach','Rocket','Moon','Star']
+        const word=words[crypto.getRandomValues(new Uint8Array(1))[0]%words.length]
+        send({word})
+        screen('Confirm receiver', 'Allow only if the receiver sees the same word.',false)
+        add('h2',word)
+        button('Allow',()=>{state='ready';offer()})
+        button('Decline',reset,'secondary')
+      }else screen('Connected','Waiting for confirmation…')
     }
     c.onclose=()=>fail()
     function begin(file){
@@ -155,7 +164,7 @@ async function transfer(items,id,message){
         send({ready:true})
       }catch(err){if(err.name==='AbortError')state='pending';else fail(err)}
     }
-    let state=items?'ready':'offer'
+    let state=items?'approval':'verify'
     async function handle(data){
       if(ended)return
       if(typeof data!=='string'){
@@ -187,6 +196,9 @@ async function transfer(items,id,message){
           }
           else {state='ready';offer()}
         }else throw Error('Unexpected response.')
+      }else if(state==='verify' && typeof m.word==='string'){
+        state='offer'
+        screen(m.word,'Tell the sender this word and ask them to tap Allow.')
       }else if(state==='offer'&&typeof m.name==='string'&&Number.isSafeInteger(m.size)&&m.size>=0){
         info=m
         state='pending'
@@ -248,10 +260,10 @@ async function transfer(items,id,message){
           const m=JSON.parse(line)
           if(m.id){
             id=m.id;key=m.key
-            screen('Your share code','Share privately and keep this tab open.',false)
+            screen('Your share code','Use within 5 minutes. Keep this tab open.',false)
             const input=add('input','')
             input.readOnly=true
-            input.value=id.slice(0,5)+'-'+id.slice(5)
+            input.value=id
             copy(input.value)
             const qr=new QRCode(-1,0)
             qr.addData(location.origin+'/#'+id)
@@ -288,7 +300,7 @@ async function transfer(items,id,message){
   }catch(err){fail(err)}
 }
 function receiveLink(){
-  if(!/^#[A-Z2-9]{10}$/.test(location.hash) || $('join').hidden)return
+  if(!/^#[0-9]{4}$/.test(location.hash) || $('join').hidden)return
   $('code').value=location.hash.slice(1)
   $('code').setCustomValidity('')
   history.replaceState(null,'','/')

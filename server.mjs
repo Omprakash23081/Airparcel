@@ -5,8 +5,11 @@ import { randomInt, randomUUID } from 'node:crypto'
 const assets = new Map(['index.html','style.css','qr.js','app.js'].map(name =>
   [name==='index.html'?'/':'/'+name, readFileSync(new URL(name, import.meta.url))]))
 const rooms = new Map()
-const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-const code = () => Array.from({length:10},()=>alphabet[randomInt(alphabet.length)]).join('')
+const code = () => String(randomInt(10000)).padStart(4,'0')
+// Bound failed guesses across the single service instance as well as per client.
+const misses = new Map()
+let totalMisses = 0
+setInterval(()=>{ misses.clear(); totalMisses=0 },60000).unref()
 function remove(room) {
   if (rooms.get(room.id)!==room) return
   rooms.delete(room.id)
@@ -29,10 +32,12 @@ const server = http.createServer(async (req,res)=>{
     for await(const part of req){body+=part;if(body.length>65536)return fail(413)}
     const {id,key,sdp}=JSON.parse(body)
     if(req.url==='/create'){
+      if(rooms.size>=1000)return fail(503)
       let id=code()
       while(rooms.has(id)) id=code()
       const room={id,key:randomUUID(),sender:res}
       rooms.set(id,room)
+      room.timer=setTimeout(()=>remove(room),300000)
       res.writeHead(200,{'Content-Type':'application/x-ndjson','X-Accel-Buffering':'no'})
       res.write(JSON.stringify({id,key:room.key})+'\n')
       const ping=setInterval(()=>res.write('\n'),15000)
@@ -40,8 +45,19 @@ const server = http.createServer(async (req,res)=>{
       return
     }
     const room=rooms.get(id)
+    if(req.url==='/join'){
+      const client=req.headers['x-forwarded-for']?.split(',').at(-1).trim() || req.socket.remoteAddress
+      const count=misses.get(client)||0
+      if(count>=5 || totalMisses>=50)return fail(429)
+      if(!room || room.receiver || typeof sdp!=='string'){
+        misses.set(client,count+1)
+        totalMisses++
+        return fail(404)
+      }
+    }
     if(!room || typeof sdp!=='string')return fail(404)
     if(req.url==='/join' && !room.receiver){
+      clearTimeout(room.timer)
       room.receiver=res
       room.timer=setTimeout(()=>remove(room),30000)
       res.on('close',()=>remove(room))
