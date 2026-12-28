@@ -109,3 +109,5 @@ footer{margin-top:22px}
 .offline-qr,section video{display:block;width:min(100%,350px);height:auto;margin:14px auto;border-radius:12px}
 section video{max-height:42vh;background:#191831;object-fit:contain}
 #onlineFields label{display:block}
+
+#sending .primary:disabled,#receiving .primary:disabled{opacity:.65;cursor:wait}

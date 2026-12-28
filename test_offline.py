@@ -37,7 +37,10 @@ with sync_playwright() as p:
         const canvas=document.createElement('canvas')
         canvas.width=canvas.height=640
         window.cameraCanvas=canvas
-        navigator.mediaDevices.getUserMedia=async()=>canvas.captureStream(10)
+        navigator.mediaDevices.getUserMedia=async options=>{
+            if(options.audio)throw Error('Permission denied')
+            return canvas.captureStream(10)
+        }
     }""")
     try:
         payload=bytes(range(251))*4096
@@ -45,6 +48,8 @@ with sync_playwright() as p:
         s.click('#generate')
         r.click('#scan')
         scan(s,r)
+        s.get_by_role('button',name='Listen for sound').click()
+        s.get_by_text('Mic unavailable',exact=False).wait_for()
         s.get_by_role('button',name='Scan reply QR').click()
         with r.expect_download(timeout=30000) as d:
             reply=r.locator('canvas').screenshot()

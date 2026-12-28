@@ -2,6 +2,8 @@
 let offline=false, probe
 function setMode(value){
   offline=value
+  $('scanSend').hidden=!value
+  $('showReceive').hidden=!value
   $('network').hidden=!value
   document.querySelector('.tip').hidden=value
   $('onlineFields').hidden=value
@@ -21,6 +23,7 @@ async function checkNetwork(){
   finally{clearTimeout(timer)}
 }
 function setupOffline(){
+  $('showReceive').onclick=()=>transfer(null,null,false,true,true,true)
   $('scan').onclick=()=>transfer(null,null,false,true,true)
   if(!isSecureContext){
     $('scan').hidden=true
@@ -39,7 +42,7 @@ function setupOffline(){
 
 // A compact, single data-channel description keeps the QR readable on phones.
 // Only local host UDP addresses are accepted, never arbitrary SDP from a QR.
-function packQR(sdp,kind,token){
+function packQR(sdp,kind,token,secret){
   const field=name=>sdp.match(new RegExp('^a='+name+':([^\\r\\n]+)','m'))?.[1]
   const hosts=sdp.split('\r\n').filter(l=>l.startsWith('a=candidate:')&&nearbyCandidate(l))
     .map(l=>l.split(/\s+/)).filter(f=>f[2].toLowerCase()==='udp' && f[1]==='1')
@@ -49,6 +52,7 @@ function packQR(sdp,kind,token){
   if(!fingerprint)throw Error('Unsupported browser fingerprint.')
   const fields=[field('ice-ufrag'),field('ice-pwd'),fingerprint.replaceAll(':',''),field('mid'),
     field('setup'),Number(field('sctp-port')),Number(field('max-message-size')??65536),hosts.slice(0,8)]
+  if(secret)fields.push(secret)
   return 'AP1'+kind+token+JSON.stringify(fields)
 }
 function unpackQR(raw,kind,token){
@@ -61,7 +65,7 @@ function unpackQR(raw,kind,token){
   const validPort=n=>Number.isInteger(n)&&n>0&&n<=65535
   if(![user,pwd,hash,mid,role].every(x=>typeof x==='string')||
     ![user,pwd].every(x=>/^[a-zA-Z0-9+/_-]{4,256}$/.test(x))||!(/^[a-f0-9]{64}$/i.test(hash))||
-    !/^[\w-]{1,32}$/.test(mid)||!(kind==='O'?role==='actpass':['active','passive'].includes(role))||
+    !/^[\w-]{1,32}$/.test(mid)||!(kind!=='A'?role==='actpass':['active','passive'].includes(role))||
     !validPort(port)||!Number.isSafeInteger(max)||max<0||!Array.isArray(hosts)||!hosts.length||hosts.length>8)return
   const lines=['v=0','o=- 123456789 2 IN IP4 127.0.0.1','s=-','t=0 0','a=group:BUNDLE '+mid,
     'm=application 9 UDP/DTLS/SCTP webrtc-datachannel','c=IN IP4 0.0.0.0','a=ice-ufrag:'+user,
@@ -73,7 +77,8 @@ function unpackQR(raw,kind,token){
     if(!local&&!/^[a-z0-9-]{1,63}\.local$/i.test(ip))return
     lines.push('a=candidate:'+lines.length+' 1 udp '+(2122260223-lines.length)+' '+ip+' '+p+' typ host')
   }
-  return {session,sdp:lines.join('\r\n')+'\r\na=end-of-candidates\r\n'}
+  const secret=typeof fields[8]==='string'&&/^[a-f0-9]{32}$/.test(fields[8])?fields[8]:null
+  return {session,secret,sdp:lines.join('\r\n')+'\r\na=end-of-candidates\r\n'}
 }
 function drawQR(canvas,data){
   const qr=new QRCode(-1,1)

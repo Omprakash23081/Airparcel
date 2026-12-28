@@ -29,10 +29,12 @@ $('picker').onchange=e=>select(e.target.files)
 $('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('over')}
 $('drop').ondragleave=()=>$('drop').classList.remove('over')
 $('drop').ondrop=e=>{e.preventDefault();$('drop').ondragleave();select(e.dataTransfer.files)}
-$('generate').onclick=()=>{
+$('generate').onclick=()=>sendSelection(false)
+$('scanSend').onclick=()=>sendSelection(true)
+function sendSelection(scanToSend){
   if(!textMode&&!files.length)return $('picker').click()
   if(textMode&&!$('note').value)return $('note').focus()
-  transfer(textMode?[new File([$('note').value],'message.txt')]:files,null,textMode)
+  transfer(textMode?[new File([$('note').value],'message.txt')]:files,null,textMode,localSite,scanToSend||offline,!scanToSend)
 }
 $('join').onsubmit=e=>{
   e.preventDefault()
@@ -67,7 +69,7 @@ function localDescription(sdp){
 const localSite=privateHost(location.hostname)||location.hostname==='localhost'
 if(localSite)document.querySelector('.tip').lastChild.textContent='Offline pairing is active. Open this same local address on both devices and keep both tabs open.'
 setupOffline()
-async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id){
+async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,showOffer=!!items){
   if(qrOnly)lan=true
   const panel=$(items?'sending':'receiving'), form=items?'compose':'join'
   const controller=new AbortController()
@@ -417,34 +419,66 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id){
         return promise
       }
       timer=setTimeout(()=>fail(Error('Offline QR expired. Start again on both devices.')),300000)
-      if(items){
+      if(showOffer){
         channel(pc.createDataChannel('parcel'))
-        const token=Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join('')
-        const data=packQR(await describe(await pc.createOffer()),'O',token)
+        const hex=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>x.toString(16).padStart(2,'0')).join('')
+        const token=hex(8),secret=hex(16)
+        const data=packQR(await describe(await pc.createOffer()),items?'O':'R',token,secret)
         if(ended)return
-        screen('1 · Show this QR','On the other device, tap Scan offline QR in Airparcel. Stay on the same Wi-Fi.',false)
+        screen('Scan this QR with your phone',items?'On your phone, choose Scan offline QR under Receive.':'On your phone, select files or text and tap Scan to send.',false)
         drawQR(add('canvas',''),data)
-        button('Scan reply QR',async()=>{
-          try{
-            screen('2 · Scan the reply','Point this camera at the receiver’s QR.',false)
-            const answer=await scan('A',token)
-            if(ended)return
-            screen('Connecting…','Keep both devices on the same Wi-Fi.')
-            clearTimeout(timer)
-            timeout()
-            await setPeer('answer',answer.sdp)
-          }catch(err){fail(err)}
+        const hint=add('p','Tap Listen for sound, allow the mic, then play the reply on your phone. Audio is processed locally.')
+        let stopMic,connecting=false,attempt=0
+        async function connect(answer){
+          if(ended||connecting)return
+          connecting=true
+          stopMic?.()
+          screen('Connecting…','Keep both devices on the same Wi-Fi.')
+          clearTimeout(timer)
+          timeout()
+          try{await setPeer('answer',answer.sdp)}catch(err){fail(err)}
+        }
+        const micButton=button('Listen for sound',()=>{
+          if(stopMic){
+            attempt++
+            stopMic()
+            update('Mic off. Listen again or scan the reply QR.',false)
+            return
+          }
+          update('Allow microphone access for up to 45 seconds.',true)
+          const current=++attempt
+          stopMic=listenForReply(secret,token,controller.signal,
+            answer=>current===attempt&&connect(answer),
+            (text,active)=>{if(current===attempt)update(text,active)})
         })
+        function update(text,listening){
+          hint.textContent=text
+          micButton.textContent=listening?'Stop listening':'Listen for sound'
+          if(!listening)stopMic=null
+        }
+        button('Scan reply QR',async()=>{
+          attempt++
+          stopMic?.()
+          try{
+            screen('Scan the reply','Point this camera at the phone’s reply QR.',false)
+            await connect(await scan('A',token))
+          }catch(err){fail(err)}
+        },'scan-link')
         button('Cancel',reset,'secondary')
       }else{
         pc.ondatachannel=e=>channel(e.channel)
-        screen('1 · Scan sender’s QR','Use the QR shown in Airparcel on the sending device.',false)
-        const offer=await scan('O')
+        screen('Scan offline QR',items?'Scan the receiving laptop’s QR to send your selection.':'Scan the sending device’s QR.',false)
+        const offer=await scan(items?'R':'O')
         if(ended)return
         await setPeer('offer',offer.sdp)
         const data=packQR(await describe(await pc.createAnswer()),'A',offer.session)
         if(ended)return
-        screen('2 · Show this reply QR','On the sender, tap Scan reply QR and scan this screen.',false)
+        screen('Send the pairing reply','',false)
+        if(offer.secret){
+          const hint=add('p','Tap Listen for sound on the laptop first. Hold this speaker close to its mic at moderate volume.')
+          const play=button('Play pairing sound',()=>playReply(data,offer.secret,controller.signal,play,hint))
+        }
+        add('p','Backup · On the other device, tap Scan reply QR and scan this code.')
         drawQR(add('canvas',''),data)
         button('Cancel',reset,'secondary')
       }

@@ -1,5 +1,5 @@
 const CACHE='airparcel-shell-1'
-const shell=['/','/app.js','/offline.js','/qr.js','/jsQR.js','/style.css','/icon.svg','/phone-to-computer','/send-large-videos']
+const shell=['/','/app.js','/pair-input.js','/pair-sound.js','/offline.js','/qr.js','/jsQR.js','/style.css','/icon.svg','/phone-to-computer','/send-large-videos']
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(CACHE)
   await cache.addAll(shell.map(path=>new Request(path,{cache:'reload'})))
