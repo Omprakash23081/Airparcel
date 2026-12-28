@@ -3,7 +3,7 @@ from playwright.sync_api import sync_playwright
 url=os.getenv('AIRPARCEL_URL','http://127.0.0.1:4214')
 with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--mute-audio'])
-    c=b.new_context(permissions=['microphone'])
+    c=b.new_context(permissions=['microphone','camera'])
     page=c.new_page()
     page.set_default_timeout(12000)
     page.goto(url,timeout=60000)
@@ -14,11 +14,14 @@ with sync_playwright() as p:
     page.click('#textTab')
     page.fill('#note','offline microphone check')
     page.click('#generate')
-    page.get_by_role('button',name='Listen for sound').click()
     page.get_by_text('Listening ·',exact=False).wait_for()
     page.get_by_role('button',name='Stop listening').click()
     page.get_by_text('Mic off.',exact=False).wait_for()
-    print('Browser virtual microphone started and stopped offline')
+    assert page.locator('#sending canvas').bounding_box()['width']<=252
+    page.get_by_role('button',name='Listen for sound').click()
+    page.get_by_text('Listening ·',exact=False).wait_for()
+    page.get_by_role('button',name='Stop listening').click()
+    print('Automatic mic start, stop, restart and smaller QR passed')
     phone=c.new_page()
     c.set_offline(False)
     phone.goto(url)
@@ -26,6 +29,9 @@ with sync_playwright() as p:
     phone.reload()
     phone.locator('#network').wait_for()
     phone.click('#scan')
+    preview=phone.locator('video')
+    preview.wait_for()
+    assert preview.bounding_box()['height']<=196 and preview.bounding_box()['width']<=230
     phone.set_input_files('section input[accept="image/*"]',dict(name='scan.png',mimeType='image/png',buffer=page.locator('#sending canvas').screenshot()))
     for label in ['Play pairing sound','Replay pairing sound']:
         phone.get_by_role('button',name=label).click()

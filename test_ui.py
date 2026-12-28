@@ -46,6 +46,7 @@ with sync_playwright() as p:
   b.close()
   exit()
  assert r.evaluate('document.documentElement.scrollWidth')==375
+ r.click('#receiveTab')
  s.click('text=Send again')
  r.evaluate("""() => {window.showSaveFilePicker=async ({suggestedName})=>{
    const root=await navigator.storage.getDirectory()

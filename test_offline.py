@@ -68,7 +68,6 @@ with sync_playwright() as p:
         retry.click()
         r.locator('#receiving canvas').wait_for()
         print('Wi-Fi restored after automatic retry, original scan retained')
-        s.get_by_role('button',name='Listen for sound').click()
         s.get_by_text('Mic access blocked',exact=False).wait_for()
         s.get_by_role('button',name='Scan reply QR').click()
         with r.expect_download(timeout=30000) as d:

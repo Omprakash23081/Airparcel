@@ -359,7 +359,9 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
     }
     // Read in batches, but respect the negotiated WebRTC message size.
     const MiB=1024*1024
-    const writeBatch=MiB/2
+    const writeBatch=MiB
+    const readBatch=2*MiB
+    let pumping=false
     const windowBytes=8*MiB
     c.bufferedAmountLowThreshold=MiB
     function waitForDrain(){
@@ -377,22 +379,29 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
       })
     }
     async function pump(){
-      const file=items[index]
-      const packet=Math.min(65536,pc.sctp?.maxMessageSize||16384)
-      // Limit both the local queue and data waiting for receiver acknowledgments.
-      const end=Math.min(file.size,ack+windowBytes)
-      while(offset<end&&!ended){
-        const batch=await file.slice(offset,Math.min(end,offset+MiB)).arrayBuffer()
-        if(!batch.byteLength)throw Error('The selected file could not be read.')
-        for(let i=0;i<batch.byteLength;i+=packet){
-          if(ended)return
-          if(c.bufferedAmount>=2*MiB)await waitForDrain()
-          const chunk=new Uint8Array(batch,i,Math.min(packet,batch.byteLength-i))
-          c.send(chunk)
-          offset+=chunk.byteLength
+      // Keep one reader active. ACKs can advance the window while it waits
+      // for disk or channel capacity, without queuing duplicate reads.
+      if(pumping || ended)return
+      pumping=true
+      try{
+        const file=items[index]
+        const packet=Math.min(lan?256*1024:65536,pc.sctp?.maxMessageSize||16384)
+        while(!ended && offset<file.size){
+          const end=Math.min(file.size,offset+readBatch)
+          if(end>ack+windowBytes)return
+          const batch=await file.slice(offset,end).arrayBuffer()
+          if(!batch.byteLength)throw Error('The selected file could not be read.')
+          for(let i=0;i<batch.byteLength;i+=packet){
+            if(ended)return
+            if(c.bufferedAmount>=2*MiB)await waitForDrain()
+            if(ended)return
+            const chunk=new Uint8Array(batch,i,Math.min(packet,batch.byteLength-i))
+            c.send(chunk)
+            offset+=chunk.byteLength
+          }
         }
-      }
-      if(!ended&&offset===file.size)send({end:true})
+        if(!ended)send({end:true})
+      }finally{pumping=false}
     }
     async function accept(stream=false){
       if(state!=='pending')return
@@ -432,10 +441,10 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
         if(state==='ready'&&m.ready){
           state='sending'
           begin(items[index])
-          await pump()
+          pump().catch(fail)
         }else if(state==='sending'&&Number.isSafeInteger(m.ack)&&m.ack>ack&&m.ack<=offset){
           ack=m.ack
-          if(offset<items[index].size)await pump()
+          if(offset<items[index].size)pump().catch(fail)
         }else if(state==='sending'&&m.saved&&offset===items[index].size){
           finishFile(items[index].size)
           if(++index===items.length){
@@ -561,7 +570,8 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
         const data=packQR(sdp,items?'O':'R',token,secret)
         screen('Scan this QR with your phone',items?'On your phone, choose Scan offline QR under Receive.':'On your phone, select files or text and tap Scan to send.',false)
         drawQR(add('canvas',''),data)
-        const hint=add('p','Tap Listen for sound, allow the mic, then play the reply on your phone. Audio is processed locally.')
+        const hint=add('p','')
+        hint.setAttribute('role','status')
         let stopMic,connecting=false,attempt=0
         async function connect(answer){
           if(ended||connecting)return
@@ -572,24 +582,26 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
           timeout()
           try{await setPeer('answer',answer.sdp)}catch(err){fail(err)}
         }
-        const micButton=button('Listen for sound',()=>{
+        const micButton=button('Listen for sound',toggleListening)
+        function toggleListening(){
           if(stopMic){
             attempt++
             stopMic()
             update('Mic off. Listen again or scan the reply QR.',false)
             return
           }
-          update('Allow microphone access for up to 45 seconds.',true)
+          update('Allow the mic for local pairing. Listening stops after 45 seconds.',true)
           const current=++attempt
           stopMic=listenForReply(secret,token,controller.signal,
             answer=>current===attempt&&connect(answer),
             (text,active)=>{if(current===attempt)update(text,active)})
-        })
+        }
         function update(text,listening){
           hint.textContent=text
           micButton.textContent=listening?'Stop listening':'Listen for sound'
           if(!listening)stopMic=null
         }
+        toggleListening()
         button('Scan reply QR',async()=>{
           attempt++
           stopMic?.()
@@ -608,7 +620,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
         const data=packQR(sdp,'A',offer.session)
         screen('Send the pairing reply','',false)
         if(offer.secret){
-          const hint=add('p','Tap Listen for sound on the laptop first. Hold this speaker close to its mic at moderate volume.')
+          const hint=add('p','When the laptop shows Listening, play the sound near its mic at moderate volume.')
           playback=new AbortController()
           const play=button('Play pairing sound',()=>playReply(data,offer.secret,playback.signal,play,hint))
         }

@@ -71,7 +71,6 @@ with sync_playwright() as p:
             phone.click('#scanSend' if reverse else '#scan')
             pixels=laptop.locator('canvas').screenshot()
             phone.set_input_files('section input[accept="image/*"]',dict(name='scan.png',mimeType='image/png',buffer=pixels))
-            laptop.get_by_role('button',name='Listen for sound').click()
             laptop.get_by_text('Listening ·',exact=False).wait_for()
             assert laptop.evaluate('window.events')==['mic','module']
             phone.get_by_role('button',name='Play pairing sound').click()
