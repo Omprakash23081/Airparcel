@@ -36,7 +36,7 @@ textarea,input{display:block;padding:16px;resize:none}
 b{font-size:22px;font-weight:400}
 .route{display:block;margin:8px auto;color:#55516d;font-weight:600}
 .route.local{color:#167452}
-form{display:flex;flex-direction:column;height:316px}
+form{display:flex;flex-direction:column;min-height:316px}
 label{font-size:16px;margin:10px 0 16px}
 input{width:100%;background:#fbfbfe;border:1px solid #ddddeb;border-radius:13px;text-align:center;font:600 clamp(20px,2vw,27px) monospace;letter-spacing:.1em;height:72px;text-transform:uppercase}
 input::placeholder{color:#a3a2b6}
@@ -69,7 +69,7 @@ section{padding:22px}
 .lead{font-size:16px;margin-bottom:20px}
 footer{flex-wrap:wrap;gap:12px;font-size:12px}
 footer i{display:none}
-form{height:280px}
+form{min-height:280px}
 header{padding:14px 4%}
 .brand{font-size:21px}
 #help{font-size:13px;gap:5px}
@@ -101,3 +101,11 @@ section{padding-block:24px}
 h2{margin-bottom:18px}
 footer{margin-top:22px}
 }
+
+.scan-link{margin:12px auto;color:var(--purple);font-size:14px}
+#network{padding:14px;background:#f3f1ff;color:#514396;border-radius:14px;line-height:1.6}
+#ready{display:block;text-align:center;margin:14px auto 0}
+#ready:empty{display:none}
+.offline-qr,section video{display:block;width:min(100%,350px);height:auto;margin:14px auto;border-radius:12px}
+section video{max-height:42vh;background:#191831;object-fit:contain}
+#onlineFields label{display:block}

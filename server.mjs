@@ -2,7 +2,7 @@ import http from 'node:http'
 import { readFileSync } from 'node:fs'
 import { randomInt, randomUUID } from 'node:crypto'
 
-const assets = new Map(['index.html','style.css','qr.js','app.js','icon.svg','robots.txt','sitemap.xml','phone-to-computer.html','send-large-videos.html'].map(name =>
+const assets = new Map(['offline.js','jsQR.js','sw.js','index.html','style.css','qr.js','app.js','icon.svg','robots.txt','sitemap.xml','phone-to-computer.html','send-large-videos.html'].map(name =>
   [name==='index.html'?'/':'/'+name.replace(/\.html$/,''), readFileSync(new URL(name, import.meta.url))]))
 const rooms = new Map()
 const code = () => String(randomInt(10000)).padStart(4,'0')
@@ -21,8 +21,9 @@ const server = http.createServer(async (req,res)=>{
   res.setHeader('Cache-Control','no-store')
   res.setHeader('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
   const fail = status=>{res.writeHead(status);res.end()}
+  if(req.url==='/icon.svg?network')req.url='/icon.svg'
   if(req.method==='GET' && assets.has(req.url)){
-    res.setHeader('Content-Type',({'/':'text/html','/phone-to-computer':'text/html','/send-large-videos':'text/html','/robots.txt':'text/plain','/sitemap.xml':'application/xml','/icon.svg':'image/svg+xml','/app.js':'text/javascript','/qr.js':'text/javascript','/style.css':'text/css'})[req.url]+'; charset=utf-8')
+    res.setHeader('Content-Type',({'/':'text/html','/phone-to-computer':'text/html','/send-large-videos':'text/html','/robots.txt':'text/plain','/sitemap.xml':'application/xml','/icon.svg':'image/svg+xml','/offline.js':'text/javascript','/jsQR.js':'text/javascript','/sw.js':'text/javascript','/app.js':'text/javascript','/qr.js':'text/javascript','/style.css':'text/css'})[req.url]+'; charset=utf-8')
     return res.end(assets.get(req.url))
   }
   if(req.method!=='POST'||req.headers['content-type']!=='application/json') return fail(404)

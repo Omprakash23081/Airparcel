@@ -66,7 +66,9 @@ function localDescription(sdp){
 }
 const localSite=privateHost(location.hostname)||location.hostname==='localhost'
 if(localSite)document.querySelector('.tip').lastChild.textContent='Offline pairing is active. Open this same local address on both devices and keep both tabs open.'
-async function transfer(items,id,message,lan=localSite){
+setupOffline()
+async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id){
+  if(qrOnly)lan=true
   const panel=$(items?'sending':'receiving'), form=items?'compose':'join'
   const controller=new AbortController()
   let pc,dc,timer,meterTimer,ended=false,writer
@@ -171,7 +173,19 @@ async function transfer(items,id,message,lan=localSite){
     timer=setTimeout(()=>fail(Error(lan?localError:'Could not connect directly. Try the same Wi-Fi network and a new code.')),35000)
   }
   async function post(path,data){
-    const r=await fetch('/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:controller.signal})
+    let r
+    const request=new AbortController()
+    controller.signal.addEventListener('abort',()=>request.abort(),{once:true})
+    const limit=path==='create'?setTimeout(()=>request.abort(),7000):null
+    try{r=await fetch('/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:request.signal})}
+    catch(err){
+      if(!ended && isSecureContext && path!=='answer'){
+        setMode(true)
+        throw Error('Pairing server unreachable. Start over to pair with offline QR.')
+      }
+      throw err
+    }
+    finally{clearTimeout(limit)}
     if(r.status===429)throw Error('Too many incorrect codes. Wait a minute and try again.')
     if(r.status===503)throw Error('Server busy. Try again in a minute.')
     if(!r.ok)throw Error('Code unavailable. Check it or ask for a new one.')
@@ -396,6 +410,46 @@ async function transfer(items,id,message,lan=localSite){
       if(pc.connectionState==='disconnected'){
         setTimeout(()=>{if(pc.connectionState==='disconnected')fail()},7000)
       }}
+    if(qrOnly){
+      const scan=async(kind,token)=>{
+        const promise=scanQR(panel,kind,token,controller.signal)
+        button('Cancel',reset,'secondary')
+        return promise
+      }
+      timer=setTimeout(()=>fail(Error('Offline QR expired. Start again on both devices.')),300000)
+      if(items){
+        channel(pc.createDataChannel('parcel'))
+        const token=Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join('')
+        const data=packQR(await describe(await pc.createOffer()),'O',token)
+        if(ended)return
+        screen('1 · Show this QR','On the other device, tap Scan offline QR in Airparcel. Stay on the same Wi-Fi.',false)
+        drawQR(add('canvas',''),data)
+        button('Scan reply QR',async()=>{
+          try{
+            screen('2 · Scan the reply','Point this camera at the receiver’s QR.',false)
+            const answer=await scan('A',token)
+            if(ended)return
+            screen('Connecting…','Keep both devices on the same Wi-Fi.')
+            clearTimeout(timer)
+            timeout()
+            await setPeer('answer',answer.sdp)
+          }catch(err){fail(err)}
+        })
+        button('Cancel',reset,'secondary')
+      }else{
+        pc.ondatachannel=e=>channel(e.channel)
+        screen('1 · Scan sender’s QR','Use the QR shown in Airparcel on the sending device.',false)
+        const offer=await scan('O')
+        if(ended)return
+        await setPeer('offer',offer.sdp)
+        const data=packQR(await describe(await pc.createAnswer()),'A',offer.session)
+        if(ended)return
+        screen('2 · Show this reply QR','On the sender, tap Scan reply QR and scan this screen.',false)
+        drawQR(add('canvas',''),data)
+        button('Cancel',reset,'secondary')
+      }
+      return
+    }
     if(items){
       pc.ondatachannel=e=>channel(e.channel)
       const reader=(await post('create',{lan})).body.pipeThrough(new TextDecoderStream()).getReader()
@@ -431,6 +485,10 @@ async function transfer(items,id,message,lan=localSite){
             add('p',['localhost','127.0.0.1'].includes(location.hostname)?
               'Local preview only. For phone scanning, run Start-LAN.cmd and open the Wi-Fi address before creating a code.':
               'Scan with your phone camera to receive.')
+            if(!lan)button('Create offline QR',()=>{
+              stop()
+              transfer(items,null,message,true,true)
+            },'scan-link')
             button('Cancel',reset,'secondary')
           }else{
             timeout()
@@ -452,7 +510,13 @@ async function transfer(items,id,message,lan=localSite){
       }
       allowFallback(await setPeer('answer',answer.sdp))
     }
-  }catch(err){fail(err)}
+  }catch(err){
+    if(!ended && items && !qrOnly && offline && !id){
+      stop()
+      return transfer(items,null,message,true,true)
+    }
+    fail(err)
+  }
 }
 function receiveLink(){
   const link=/^#(lan-)?([0-9]{4})$/.exec(location.hash)
