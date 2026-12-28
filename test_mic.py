@@ -33,10 +33,24 @@ with sync_playwright() as p:
     preview.wait_for()
     assert preview.bounding_box()['height']<=196 and preview.bounding_box()['width']<=230
     phone.set_input_files('section input[accept="image/*"]',dict(name='scan.png',mimeType='image/png',buffer=page.locator('#sending canvas').screenshot()))
-    for label in ['Play pairing sound','Replay pairing sound']:
-        phone.get_by_role('button',name=label).click()
+    for replay in [False,True]:
+        if replay:phone.get_by_role('button',name='Replay pairing sound').click()
         phone.get_by_text('Playing for',exact=False).wait_for()
         phone.get_by_role('button',name='Stop sound').click()
         phone.get_by_text('Sound stopped.',exact=False).wait_for()
     print('Stop and replay passed in muted browser')
+    phone.reload()
+    phone.locator('#network').wait_for()
+    phone.evaluate('''()=>{
+        window.savedResume=AudioContext.prototype.resume
+        AudioContext.prototype.resume=()=>Promise.reject(Error('Autoplay blocked'))
+    }''')
+    phone.click('#scan')
+    phone.set_input_files('section input[accept="image/*"]',dict(name='scan.png',mimeType='image/png',buffer=page.locator('#sending canvas').screenshot()))
+    phone.get_by_text('Tap Play pairing sound to start',exact=False).wait_for()
+    phone.evaluate('()=>{AudioContext.prototype.resume=window.savedResume}')
+    phone.get_by_role('button',name='Play pairing sound').click()
+    phone.get_by_text('Playing for',exact=False).wait_for()
+    phone.get_by_role('button',name='Stop sound').click()
+    print('Blocked autoplay and manual recovery passed')
     b.close()

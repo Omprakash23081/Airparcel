@@ -58,7 +58,7 @@ function packQR(sdp,kind,token,secret){
   if(!fingerprint)throw Error('Unsupported browser fingerprint.')
   const fields=[field('ice-ufrag'),field('ice-pwd'),fingerprint.replaceAll(':',''),field('mid'),
     field('setup'),Number(field('sctp-port')),Number(field('max-message-size')??65536),hosts.slice(0,8)]
-  if(secret)fields.push(secret)
+  if(secret)fields.push(secret,1)
   return 'AP1'+kind+token+JSON.stringify(fields)
 }
 function unpackQR(raw,kind,token){
@@ -84,7 +84,7 @@ function unpackQR(raw,kind,token){
     lines.push('a=candidate:'+lines.length+' 1 udp '+(2122260223-lines.length)+' '+ip+' '+p+' typ host')
   }
   const secret=typeof fields[8]==='string'&&/^[a-f0-9]{32}$/.test(fields[8])?fields[8]:null
-  return {session,secret,sdp:lines.join('\r\n')+'\r\na=end-of-candidates\r\n'}
+  return {session,secret,compact:fields[9]===1,sdp:lines.join('\r\n')+'\r\na=end-of-candidates\r\n'}
 }
 function drawQR(canvas,data){
   const qr=new QRCode(-1,1)

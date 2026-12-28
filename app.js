@@ -183,6 +183,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
     const delay=setTimeout(()=>resume().catch(fail),1000)
     controller.signal.addEventListener('abort',()=>clearTimeout(delay),{once:true})
   }
+  let localRoute=lan
   async function updateRoute(){
     let local=false
     try{
@@ -194,6 +195,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
       local=here?.candidateType==='host' && remote?.candidateType==='host' &&
         (privateHost(remote.address||remote.ip)||remote.address?.endsWith('.local'))
     }catch{}
+    localRoute=lan||!!local
     route.className='route'+(lan||local?' local':'')
     route.textContent=lan?'Local network only':local?'Local network':'Direct WebRTC'
   }
@@ -385,12 +387,18 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
       pumping=true
       try{
         const file=items[index]
-        const packet=Math.min(lan?256*1024:65536,pc.sctp?.maxMessageSize||16384)
+        const packet=Math.min(localRoute?256*1024:65536,pc.sctp?.maxMessageSize||16384)
+        // Overlap one local disk read with channel drain, within the ACK window.
+        let pending
         while(!ended && offset<file.size){
           const end=Math.min(file.size,offset+readBatch)
           if(end>ack+windowBytes)return
-          const batch=await file.slice(offset,end).arrayBuffer()
-          if(!batch.byteLength)throw Error('The selected file could not be read.')
+          const batch=await (pending||file.slice(offset,end).arrayBuffer())
+          if(ended)return
+          if(!batch||batch.byteLength!==end-offset)throw Error('The selected file could not be read.')
+          const next=Math.min(file.size,end+readBatch)
+          pending=localRoute && end<next && next<=ack+windowBytes
+            ? file.slice(end,next).arrayBuffer().catch(()=>null) : null
           for(let i=0;i<batch.byteLength;i+=packet){
             if(ended)return
             if(c.bufferedAmount>=2*MiB)await waitForDrain()
@@ -612,7 +620,9 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
         },'scan-link')
         button('Cancel',reset,'secondary')
       }else{
+        const speaker=prepareSpeaker(controller.signal)
         screen('Scan offline QR',items?'Scan the receiving laptop’s QR to send your selection.':'Scan the sending device’s QR.',false)
+        add('p','Pairing sound plays automatically after scanning. Hold the phone near the laptop mic at moderate volume.')
         const offer=await scan(items?'R':'O')
         if(ended)return
         const sdp=await localPair(offer)
@@ -620,10 +630,11 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
         const data=packQR(sdp,'A',offer.session)
         screen('Send the pairing reply','',false)
         if(offer.secret){
-          const hint=add('p','When the laptop shows Listening, play the sound near its mic at moderate volume.')
+          const hint=add('p','Starting the pairing sound…')
           playback=new AbortController()
-          const play=button('Play pairing sound',()=>playReply(data,offer.secret,playback.signal,play,hint))
-        }
+          const play=button('Play pairing sound',()=>playReply(data,offer,playback.signal,play,hint))
+          playReply(data,offer,playback.signal,play,hint,speaker)
+        }else speaker?.close().catch(()=>{})
         add('p','Backup · On the other device, tap Scan reply QR and scan this code.')
         drawQR(add('canvas',''),data)
         button('Cancel',reset,'secondary')

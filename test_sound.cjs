@@ -19,3 +19,14 @@ for(const rate of [44100,48000]){
  }
 }
 console.log('20 simulated sound links passed with noise, clock drift and echoes')
+
+const {encodeAnswer,decodeAnswer}=Function(fs.readFileSync('pair-sound.js','utf8')+';return {encodeAnswer,decodeAnswer}')()
+const hosts=[['192.168.1.12',59999],['01234567-89ab-cdef-0123-456789abcdef.local',9999],['fe80::abc',55444]]
+const fields=['name','password','ef'.repeat(32),'0','active',5000,262144,hosts]
+const raw=JSON.stringify(fields)
+assert.equal(decodeAnswer(encodeAnswer(raw,true)),raw)
+assert(encodeAnswer(raw,true).length<raw.length)
+assert.equal(decodeAnswer(encodeAnswer(raw,false)),raw)
+fields[4]='passive'
+assert.equal(decodeAnswer(encodeAnswer(JSON.stringify(fields),true)),JSON.stringify(fields))
+console.log('Compact and legacy sound formats passed')

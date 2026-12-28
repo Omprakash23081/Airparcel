@@ -130,15 +130,60 @@ async function soundKey(secret){
   const raw=Uint8Array.from(secret.match(/../g),pair=>parseInt(pair,16))
   return crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt'])
 }
-async function sealReply(data,secret){
+// Compact common browser answers only when the peer advertises support.
+// Keep the original JSON for older peers or unusual SDP fields.
+function encodeAnswer(json,compact){
+  const encoder=new TextEncoder()
+  if(!compact)return encoder.encode(json)
+  const [name,password,hash,mid,role,port,max,hosts]=JSON.parse(json)
+  if(mid!=='0'||port!==5000||max!==262144||role!=='active'||name.length>255||password.length>255)return encoder.encode(json)
+  const hex=s=>s.match(/../g).map(x=>parseInt(x,16))
+  const bytes=[1,name.length,...encoder.encode(name),password.length,...encoder.encode(password),...hex(hash)]
+  for(const [address,p] of hosts){
+    bytes.push(p>>8,p&255)
+    if(/^\d+\.\d+\.\d+\.\d+$/.test(address)){
+      bytes.push(0,...address.split('.').map(Number))
+    }else if(/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\.local$/i.test(address)){
+      bytes.push(1,...hex(address.slice(0,-6).replaceAll('-','')))
+    }else{
+      if(address.length>255)return encoder.encode(json)
+      bytes.push(address.length,...encoder.encode(address))
+    }
+  }
+  return Uint8Array.from(bytes)
+}
+function decodeAnswer(bytes){
+  const decoder=new TextDecoder()
+  if(bytes[0]!==1)return decoder.decode(bytes)
+  let i=1
+  function take(n){
+    if(!Number.isInteger(n)||i+n>bytes.length)throw Error('Incomplete sound reply')
+    const part=bytes.subarray(i,i+n)
+    i+=n
+    return part
+  }
+  const hex=n=>Array.from(take(n),x=>x.toString(16).padStart(2,'0')).join('')
+  const name=decoder.decode(take(bytes[i++])),pwd=decoder.decode(take(bytes[i++])),hash=hex(32)
+  const hosts=[]
+  while(i<bytes.length){
+    const [high,low,type]=take(3)
+    let address
+    if(type===0)address=take(4).join('.')
+    else if(type===1)address=[4,2,2,2,6].map(hex).join('-')+'.local'
+    else address=decoder.decode(take(type))
+    hosts.push([address,high*256+low])
+  }
+  return JSON.stringify([name,pwd,hash,'0','active',5000,262144,hosts])
+}
+async function sealReply(data,secret,compact){
   const iv=crypto.getRandomValues(new Uint8Array(12))
-  const body=new TextEncoder().encode(data.slice(20))
+  const body=encodeAnswer(data.slice(20),compact)
   const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},await soundKey(secret),body)
   return new Uint8Array([...iv,...new Uint8Array(encrypted)])
 }
 async function openReply(bytes,secret,token){
   const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},await soundKey(secret),bytes.slice(12))
-  return unpackQR('AP1A'+token+new TextDecoder().decode(clear),'A',token)
+  return unpackQR('AP1A'+token+decodeAnswer(new Uint8Array(clear)),'A',token)
 }
 
 function listenForReply(secret,token,signal,onAnswer,status){
@@ -218,7 +263,19 @@ function listenForReply(secret,token,signal,onAnswer,status){
   start()
   return finished?null:stop
 }
-async function playReply(data,secret,signal,button,status){
+// Start the audio context inside the Scan tap. No sound is emitted until
+// the scanned offer is valid and the local answer is ready.
+function prepareSpeaker(signal){
+  try{
+    const context=new AudioContext()
+    context.resume().catch(()=>{})
+    signal.addEventListener('abort',()=>{
+      if(context.state!=='closed')context.close().catch(()=>{})
+    },{once:true})
+    return context
+  }catch{return null}
+}
+async function playReply(data,offer,signal,button,status,prepared){
   let context,source,finish
   const replay=button.onclick
   function stop(){
@@ -232,7 +289,7 @@ async function playReply(data,secret,signal,button,status){
     context=null
     finish?.()
   }
-  let cancelled=false
+  let cancelled=false,started=false,resumeTimer
   button.textContent='Stop sound'
   button.onclick=()=>{
     cancelled=true
@@ -241,10 +298,11 @@ async function playReply(data,secret,signal,button,status){
   }
   signal.addEventListener('abort',stop,{once:true})
   try{
-    context=new AudioContext()
-    await context.resume()
+    context=prepared||new AudioContext()
+    await Promise.race([context.resume(),new Promise(resolve=>{resumeTimer=setTimeout(resolve,1200)})])
     if(cancelled||signal.aborted)return
-    const bytes=await sealReply(data,secret)
+    if(context.state!=='running')throw Error('Playback paused')
+    const bytes=await sealReply(data,offer.secret,offer.compact)
     if(cancelled||signal.aborted)return
     const pcm=PairSound.render(bytes,context.sampleRate)
     const buffer=context.createBuffer(1,pcm.length,context.sampleRate)
@@ -257,17 +315,19 @@ async function playReply(data,secret,signal,button,status){
       finish=resolve
       source.onended=resolve
       source.start()
+      started=true
     })
     if(!cancelled&&!signal.aborted)status.textContent='Waiting for connection… If needed, listen again and replay or use this reply QR.'
   }catch{
-    if(!cancelled&&!signal.aborted)status.textContent='Sound unavailable. Scan the reply QR on the other device.'
+    if(!cancelled&&!signal.aborted)status.textContent='Tap Play pairing sound to start audio, or use the reply QR below.'
   }finally{
+    clearTimeout(resumeTimer)
     signal.removeEventListener('abort',stop)
     if(!cancelled&&!signal.aborted){
       source?.disconnect()
       context?.close().catch(()=>{})
     }
     button.onclick=replay
-    button.textContent='Replay pairing sound'
+    button.textContent=started||cancelled?'Replay pairing sound':'Play pairing sound'
   }
 }
