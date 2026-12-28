@@ -30,6 +30,12 @@ function setupOffline(){
     return
   }
   if('serviceWorker' in navigator){
+    const old=navigator.serviceWorker.controller
+    if(old)navigator.serviceWorker.addEventListener('controllerchange',()=>{
+      if(!files.length&&!$('note').value&&!$('code').value&&!$('join').hidden&&!$('compose').hidden&&!location.hash){
+        location.reload()
+      }else $('ready').textContent='Update ready. Refresh after your transfer.'
+    },{once:true})
     navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready)
       .then(()=>{$('ready').textContent='Ready for offline use'})
       .catch(()=>{$('ready').textContent='Offline storage unavailable. Keep this tab open.'})

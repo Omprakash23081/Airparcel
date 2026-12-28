@@ -46,8 +46,27 @@ with sync_playwright() as p:
         payload=bytes(range(251))*4096
         s.set_input_files('#picker',dict(name='offline.bin',mimeType='application/octet-stream',buffer=payload))
         s.click('#generate')
+        # Simulate a phone with Wi-Fi off, then restore candidate gathering.
+        r.evaluate("""()=>{
+            const Peer=window.RTCPeerConnection
+            window.attempts=0
+            window.RTCPeerConnection=class extends Peer {
+                constructor(...args){ super(...args); window.attempts++ }
+                get localDescription(){
+                    return window.wifiOn?super.localDescription:{sdp:"v=0"}
+                }
+                set onicecandidate(handler){super.onicecandidate=window.wifiOn?handler:null}
+            }
+        }""")
         r.click('#scan')
         scan(s,r)
+        retry=r.get_by_role('button',name='Check Wi-Fi again')
+        retry.wait_for()
+        assert r.evaluate('window.attempts')==2
+        r.evaluate('window.wifiOn=true')
+        retry.click()
+        r.locator('#receiving canvas').wait_for()
+        print('Wi-Fi restored after automatic retry, original scan retained')
         s.get_by_role('button',name='Listen for sound').click()
         s.get_by_text('Mic unavailable',exact=False).wait_for()
         s.get_by_role('button',name='Scan reply QR').click()

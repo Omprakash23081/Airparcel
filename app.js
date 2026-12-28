@@ -58,12 +58,13 @@ function nearbyCandidate(line){
   const fields=line.split(/\s+/)
   return fields[7]==='host' && (privateHost(fields[4]) || fields[4].endsWith('.local'))
 }
+class MissingLocalAddress extends Error {}
 function localDescription(sdp){
   const lines=sdp.split('\r\n').filter(line=>{
     if(!line.startsWith('a=candidate:'))return true
     return nearbyCandidate(line)
   })
-  if(!lines.some(line=>line.startsWith('a=candidate:')))throw Error('No local address available. Check Wi-Fi and browser permissions.')
+  if(!lines.some(line=>line.startsWith('a=candidate:')))throw new MissingLocalAddress('Join the same Wi-Fi or hotspot on both devices, then try again.')
   return lines.join('\r\n')
 }
 const localSite=privateHost(location.hostname)||location.hostname==='localhost'
@@ -194,12 +195,25 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
     return r
   }
   async function describe(description){
+    const hosts=new Set()
+    if(qrOnly)pc.onicecandidate=({candidate})=>{
+      if(candidate?.candidate && nearbyCandidate('a='+candidate.candidate))hosts.add('a='+candidate.candidate)
+    }
     await pc.setLocalDescription(description)
     if(pc.iceGatheringState!=='complete')await new Promise(resolve=>{
-      const wait=setTimeout(resolve,3000)
+      const wait=setTimeout(resolve,qrOnly?8000:3000)
       pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete'){clearTimeout(wait);resolve()}}
     })
-    return lan?localDescription(pc.localDescription.sdp):pc.localDescription.sdp
+    const sdp=pc.localDescription.sdp
+    if(qrOnly){
+      pc.onicecandidate=null
+      for(const line of sdp.split('\r\n'))if(line.startsWith('a=candidate:')&&nearbyCandidate(line))hosts.add(line)
+      const udp=[...hosts].filter(line=>line.split(/\s+/)[2].toLowerCase()==='udp')
+      if(!udp.length)throw new MissingLocalAddress()
+      return sdp.split('\r\n').filter(line=>line&&!line.startsWith('a=candidate:')&&line!=='a=end-of-candidates')
+        .concat(udp,'').join('\r\n')
+    }
+    return lan?localDescription(sdp):sdp
   }
   function copy(value){
     const btn=button('Copy',async()=>{
@@ -405,13 +419,57 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
     let queue=Promise.resolve()
     c.onmessage=e=>{queue=queue.then(()=>handle(e.data)).catch(fail)}
   }
+  function newPeer(){
+    const peer=new RTCPeerConnection({iceServers:lan?[]:[{urls:'stun:stun.l.google.com:19302'}]})
+    peer.onconnectionstatechange=()=>{
+      if(peer!==pc)return
+      if(peer.connectionState==='failed')fail()
+      if(peer.connectionState==='disconnected'){
+        setTimeout(()=>{if(peer===pc&&peer.connectionState==='disconnected')fail()},7000)
+      }
+    }
+    return peer
+  }
+  // Keep the scanned offer while recreating ICE after the phone changes network.
+  async function localPair(offer){
+    for(let attempt=0;!ended;attempt++){
+      screen('Checking Wi-Fi…',attempt?'Trying your local network again.':'Both devices need the same Wi-Fi or hotspot.')
+      pc=newPeer()
+      try{
+        if(offer){
+          pc.ondatachannel=e=>channel(e.channel)
+          await setPeer('offer',offer.sdp)
+          return await describe(await pc.createAnswer())
+        }
+        channel(pc.createDataChannel('parcel'))
+        return await describe(await pc.createOffer())
+      }catch(err){
+        if(ended)return
+        if(!(err instanceof MissingLocalAddress))throw err
+        pc.onconnectionstatechange=null
+        if(dc)dc.onclose=null
+        pc.close()
+        if(!attempt){
+          await new Promise(resolve=>setTimeout(resolve,1200))
+          continue
+        }
+        screen('Wi-Fi address unavailable',offer?'QR scanned. Keep the other screen open.':'Your browser could not find a local Wi-Fi address.',false)
+        add('p','Connect both devices to the same Wi-Fi. If the phone is hosting the hotspot, try joining a laptop hotspot or router instead. Stay connected even without internet.')
+        add('p','Allow local network access if prompted. If the laptop changes networks, create a fresh QR and scan again.')
+        await new Promise(resolve=>{
+          function resume(){
+            controller.signal.removeEventListener('abort',resume)
+            resolve()
+          }
+          controller.signal.addEventListener('abort',resume,{once:true})
+          button('Check Wi-Fi again',resume)
+          button('Cancel',reset,'secondary')
+        })
+      }
+    }
+  }
   try{
     screen(items?'Creating code…':'Connecting…','Keep this page open.')
-    pc=new RTCPeerConnection({iceServers:lan?[]:[{urls:'stun:stun.l.google.com:19302'}]})
-    pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed')fail()
-      if(pc.connectionState==='disconnected'){
-        setTimeout(()=>{if(pc.connectionState==='disconnected')fail()},7000)
-      }}
     if(qrOnly){
       const scan=async(kind,token)=>{
         const promise=scanQR(panel,kind,token,controller.signal)
@@ -420,11 +478,11 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
       }
       timer=setTimeout(()=>fail(Error('Offline QR expired. Start again on both devices.')),300000)
       if(showOffer){
-        channel(pc.createDataChannel('parcel'))
         const hex=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>x.toString(16).padStart(2,'0')).join('')
         const token=hex(8),secret=hex(16)
-        const data=packQR(await describe(await pc.createOffer()),items?'O':'R',token,secret)
+        const sdp=await localPair()
         if(ended)return
+        const data=packQR(sdp,items?'O':'R',token,secret)
         screen('Scan this QR with your phone',items?'On your phone, choose Scan offline QR under Receive.':'On your phone, select files or text and tap Scan to send.',false)
         drawQR(add('canvas',''),data)
         const hint=add('p','Tap Listen for sound, allow the mic, then play the reply on your phone. Audio is processed locally.')
@@ -466,13 +524,12 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
         },'scan-link')
         button('Cancel',reset,'secondary')
       }else{
-        pc.ondatachannel=e=>channel(e.channel)
         screen('Scan offline QR',items?'Scan the receiving laptop’s QR to send your selection.':'Scan the sending device’s QR.',false)
         const offer=await scan(items?'R':'O')
         if(ended)return
-        await setPeer('offer',offer.sdp)
-        const data=packQR(await describe(await pc.createAnswer()),'A',offer.session)
+        const sdp=await localPair(offer)
         if(ended)return
+        const data=packQR(sdp,'A',offer.session)
         screen('Send the pairing reply','',false)
         if(offer.secret){
           const hint=add('p','Tap Listen for sound on the laptop first. Hold this speaker close to its mic at moderate volume.')
@@ -484,6 +541,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
       }
       return
     }
+    pc=newPeer()
     if(items){
       pc.ondatachannel=e=>channel(e.channel)
       const reader=(await post('create',{lan})).body.pipeThrough(new TextDecoderStream()).getReader()
