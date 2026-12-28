@@ -82,6 +82,56 @@ with sync_playwright() as p:
         assert d.value.path().read_bytes()==payload
         assert not posts
         print('Two QR scans, exact file and zero pairing requests passed')
+        for page in (s,r):
+            page.locator('#disconnect').wait_for()
+            page.evaluate("window.initialPeer=paired.pc")
+        r.click('#sendTab')
+        r.click('#textTab')
+        r.fill('#note','Sending back from phone')
+        r.click('#generate')
+        assert s.input_value('#receiving textarea')=='Sending back from phone'
+        r.click('#sending .primary')
+        r.click('#files')
+        r.set_input_files('#picker',dict(name='reply.bin',mimeType='application/octet-stream',buffer=payload))
+        with s.expect_download(timeout=30000) as second:
+            r.click('#generate')
+        assert second.value.path().read_bytes()==payload
+        s.click('#sending .primary')
+        s.click('#textTab')
+        s.fill('#note','Still connected')
+        s.click('#generate')
+        assert r.input_value('#receiving textarea')=='Still connected'
+        for page in (s,r):
+            assert page.evaluate("paired.pc===window.initialPeer")
+        assert not posts
+        print('Same offline connection reused in both directions for 4 transfers')
+        # Each endpoint can also send while a large incoming transfer awaits saving.
+        s.click('#sending .primary')
+        r.click('#sendTab')
+        r.click('#sending .primary')
+        s.click('#files')
+        s.evaluate('''()=>{
+            const d=new DataTransfer()
+            d.items.add(new File([new Uint8Array(67108864)],'large.bin'))
+            const el=document.querySelector('#picker')
+            el.files=d.files
+            el.dispatchEvent(new Event('change'))
+        }''')
+        r.evaluate('window.showSaveFilePicker=async()=>{}')
+        s.click('#generate')
+        r.get_by_role('button',name='Save file').wait_for()
+        r.click('#sendTab')
+        r.click('#textTab')
+        r.fill('#note','Simultaneous reply')
+        r.click('#generate')
+        s.get_by_role('button',name='Done',exact=True).wait_for()
+        assert s.input_value('#receiving textarea')=='Simultaneous reply'
+        assert s.is_visible('#sending')
+        print('Reverse text while a large file awaits save passed')
+        r.click('#disconnect')
+        s.locator('#disconnect').wait_for(state='hidden')
+        assert s.evaluate('paired===null') and r.evaluate('paired===null')
+        print('Disconnect propagated to both tabs')
     except Exception:
         for page in (s,r):print(page.inner_text('section:has(#receiving)')[:380],page.inner_text('section:has(#sending)')[:380])
         raise

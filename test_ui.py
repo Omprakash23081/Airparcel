@@ -20,8 +20,10 @@ with sync_playwright() as p:
  s.fill('#note','Hello नमस्ते 🌎')
  code=join()
  assert r.input_value('#receiving textarea')=='Hello नमस्ते 🌎'
- r.click('text=Receive again')
+ r.get_by_role('button',name='Done',exact=True).click()
  s.click('text=Send again')
+ r.click('#disconnect')
+ s.locator('#disconnect').wait_for(state='hidden')
  print('text passed')
  r.fill('#code',code)
  r.wait_for_selector('text=Code unavailable',state='visible')
@@ -33,13 +35,13 @@ with sync_playwright() as p:
  downloads=[]
  r.on('download',lambda download:downloads.append(download))
  join()
- r.wait_for_selector('text=Receive again')
+ r.get_by_role('button',name='Done',exact=True).wait_for()
  assert r.locator('#receiving a').count()==2
  for d in downloads:
   assert d.path().read_bytes()=={'sample.bin':data,'empty.txt':b''}[d.suggested_filename]
  assert any(d.suggested_filename=='sample.bin' for d in downloads)
  print('automatic downloads',len(downloads))
- r.click('text=Receive again')
+ r.get_by_role('button',name='Done',exact=True).click()
  print('files passed')
  r.set_viewport_size(dict(width=375,height=800))
  if url.startswith('https:'):
@@ -54,9 +56,9 @@ with sync_playwright() as p:
  }}""")
  s.evaluate("() => {const d=new DataTransfer();d.items.add(new File([new Uint8Array(67108864)],'stream.bin'));const p=document.querySelector('#picker');p.files=d.files;p.dispatchEvent(new Event('change'))}")
  data=bytes(67108864)
- join()
+ s.click('#generate')
  r.click('text=Save file')
- r.click('text=Receive again')
+ r.get_by_role('button',name='Done',exact=True).click()
  import hashlib
  assert r.evaluate("""async () => {
    const root=await navigator.storage.getDirectory()
@@ -65,7 +67,8 @@ with sync_playwright() as p:
  }""")==hashlib.sha256(data).hexdigest()
  print('disk stream passed')
  s.click('text=Send again')
- join()
+ s.evaluate("() => {const d=new DataTransfer();d.items.add(new File([new Uint8Array(67108864)],'next.bin'));const p=document.querySelector('#picker');p.files=d.files;p.dispatchEvent(new Event('change'))}")
+ s.click('#generate')
  r.wait_for_selector('text=Save file')
  s.close()
  r.wait_for_selector('text=Transfer stopped')

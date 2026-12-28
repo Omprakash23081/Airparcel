@@ -27,13 +27,12 @@ with sync_playwright() as p:
     assert offers and all(' typ host' in line for line in offers)
     print('LAN code, host-only offer, received bytes and route labels passed')
     print('Receiver HTTP pairing payload:',sum(len(x.post_data) for x in requests),'bytes for',len(payload),'file bytes')
-    r.click('text=Receive again')
+    r.click('#receiving .secondary')
     s.click('text=Send again')
     s.click('#textTab')
     s.fill('#note','Local QR test')
     s.click('#generate')
-    code=s.input_value('#sending input')
-    r.goto(url+'/#'+code)
+    assert s.locator('#sending canvas').count()==0
     assert r.input_value('#receiving textarea')=='Local QR test'
-    print('LAN link passed')
+    print('Reused LAN link passed')
     browser.close()

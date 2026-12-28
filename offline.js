@@ -2,14 +2,14 @@
 let offline=false, probe
 function setMode(value){
   offline=value
-  $('scanSend').hidden=!value
+  $('scanSend').hidden=!!paired||!value
   $('showReceive').hidden=!value
   $('network').hidden=!value
   document.querySelector('.tip').hidden=value
   $('onlineFields').hidden=value
   $('code').disabled=value
   $('scan').className=value?'primary':'scan-link'
-  $('generate').firstChild.nodeValue=value?'Show offline QR ':'Get share code '
+  $('generate').firstChild.nodeValue=paired?(textMode?'Send text ':'Send files '):value?'Show offline QR ':'Get share code '
 }
 async function checkNetwork(){
   probe?.abort()
@@ -32,7 +32,7 @@ function setupOffline(){
   if('serviceWorker' in navigator){
     const old=navigator.serviceWorker.controller
     if(old)navigator.serviceWorker.addEventListener('controllerchange',()=>{
-      if(!files.length&&!$('note').value&&!$('code').value&&!$('join').hidden&&!$('compose').hidden&&!location.hash){
+      if(!paired&&!pairing&&!files.length&&!$('note').value&&!$('code').value&&!$('join').hidden&&!$('compose').hidden&&!location.hash){
         location.reload()
       }else $('ready').textContent='Update ready. Refresh after your transfer.'
     },{once:true})

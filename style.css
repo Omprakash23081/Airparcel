@@ -133,3 +133,12 @@ section video{width:min(100%,230px);height:min(29vh,196px);background:#191831;ob
 #onlineFields label{display:block}
 
 #sending .primary:disabled,#receiving .primary:disabled{opacity:.65;cursor:wait}
+
+#connection{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;background:#eeedf9;border-radius:15px;padding:10px 16px;margin:0 0 14px;font-size:14px;color:#55516d}
+.paired #connection{color:#166246;background:#e5f7ee}
+.paired #connectionState:before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#219569;margin-right:8px}
+#receiveTab.unread:after{content:'';width:8px;height:8px;border-radius:50%;background:#16835a}
+#disconnect{min-height:36px;color:#9d3243;font-size:14px}
+#waiting,.paired #join{display:none}
+.paired #join:not([hidden])+#waiting{display:block;padding:30px 10px;text-align:center}
+@media(max-width:740px){#connection{font-size:13px;padding:8px 12px}}

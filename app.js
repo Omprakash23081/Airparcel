@@ -13,6 +13,7 @@ function selectDirection(receive){
   $('receiveTab').setAttribute('aria-pressed',receive)
   $('panels').dataset.direction=receive?'receive':'send'
   $('direction').classList.toggle('receive',receive)
+  if(receive)$('receiveTab').classList.remove('unread')
 }
 if($('direction')){
   $('sendTab').onclick=()=>selectDirection(false)
@@ -83,6 +84,7 @@ if($('direction')){
 }
 function selectText(on){
   textMode=on
+  if(paired)setMode(offline)
   $('files').setAttribute('aria-pressed',!on)
   $('textTab').setAttribute('aria-pressed',on)
   show('note',on)
@@ -105,13 +107,16 @@ $('drop').ondrop=e=>{e.preventDefault();$('drop').ondragleave();select(e.dataTra
 $('generate').onclick=()=>sendSelection(false)
 $('scanSend').onclick=()=>sendSelection(true)
 function sendSelection(scanToSend){
+  if(paired?.active.compose)return
   if(!textMode&&!files.length)return $('picker').click()
   if(textMode&&!$('note').value)return $('note').focus()
-  transfer(textMode?[new File([$('note').value],'message.txt')]:files,null,textMode,localSite,scanToSend||offline,!scanToSend)
+  const selection=textMode?[new File([$('note').value],'message.txt')]:files
+  if(paired)return transfer(selection,null,textMode,paired.lan,false,false,paired)
+  transfer(selection,null,textMode,localSite,scanToSend||offline,!scanToSend)
 }
 $('join').onsubmit=e=>{
   e.preventDefault()
-  if($('join').hidden)return
+  if(paired||$('join').hidden)return
   const id=$('code').value.trim()
   if(!/^[0-9]{4}$/.test(id))return $('code').reportValidity()
   transfer(null,id)
@@ -140,13 +145,76 @@ function localDescription(sdp){
   if(!lines.some(line=>line.startsWith('a=candidate:')))throw new MissingLocalAddress('Join the same Wi-Fi or hotspot on both devices, then try again.')
   return lines.join('\r\n')
 }
+// Pairing establishes one peer connection. Each subsequent batch uses its
+// own ordered data channel so sending and receiving can progress independently.
+let paired=null, pairing=null
+const completed={}
+function keepConnection(pc,first,lan){
+  const link={pc,first,lan,active:{}}
+  paired=link
+  pairing=null
+  document.body.classList.add('paired')
+  $('connection').hidden=false
+  $('connectionState').textContent='Connected · Send and receive until disconnected'
+  $('disconnect').hidden=false
+  $('disconnect').onclick=()=>disconnect(link)
+  setMode(offline)
+  pc.ondatachannel=({channel})=>{
+    if(paired!==link || channel.label!=='parcel-next' || link.active.join){
+      channel.close()
+      return
+    }
+    transfer(null,null,false,lan,false,false,link,channel)
+  }
+  pc.onconnectionstatechange=()=>{
+    if(paired!==link)return
+    if(['closed','failed'].includes(pc.connectionState))disconnect(link)
+    if(pc.connectionState==='disconnected'){
+      $('connectionState').textContent='Reconnecting…'
+      setTimeout(()=>{if(pc.connectionState==='disconnected')disconnect(link)},7000)
+    }else if(pc.connectionState==='connected'){
+      $('connectionState').textContent='Connected · Send and receive until disconnected'
+    }
+  }
+  first.addEventListener('close',()=>disconnect(link),{once:true})
+  return link
+}
+function disconnect(link){
+  if(!link||paired!==link)return
+  paired=null
+  document.body.classList.remove('paired')
+  $('connectionState').textContent='Disconnected · Pair again to share'
+  $('disconnect').hidden=true
+  $('disconnect').onclick=null
+  link.pc.ondatachannel=null
+  link.pc.onconnectionstatechange=null
+  for(const cancel of Object.values(link.active))cancel(Error('Device disconnected. Pair again to continue.'))
+  link.first.close()
+  link.pc.close()
+  $('code').value=''
+  $('code').setCustomValidity('')
+  setMode(offline)
+  checkNetwork()
+}
+window.addEventListener('pagehide',()=>disconnect(paired))
 const localSite=privateHost(location.hostname)||location.hostname==='localhost'
 if(localSite)document.querySelector('.tip').lastChild.textContent='Offline pairing is active. Open this same local address on both devices and keep both tabs open.'
 setupOffline()
-async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,showOffer=!!items){
-  if($('direction'))selectDirection(!items)
+async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,showOffer=!!items,session=null,incoming=null){
+  if(!session && (paired||pairing)){
+    if(pairing)selectDirection(pairing==='join')
+    return
+  }
+  if(!session){
+    pairing=items?'compose':'join'
+    $('connection').hidden=true
+  }
+  if($('direction') && (!incoming || (!session.active.compose && !files.length && !$('note').value)))selectDirection(!items)
+  if(incoming && $('panels').dataset.direction==='send')$('receiveTab').classList.add('unread')
   if(qrOnly)lan=true
   const panel=$(items?'sending':'receiving'), form=items?'compose':'join'
+  completed[form]?.()
+  if(session)session.active[form]=fail
   const controller=new AbortController()
   let pc,dc,timer,meterTimer,ended=false,writer,playback
   const route=document.createElement('small')
@@ -215,9 +283,11 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
     return el
   }
   function reset(){
-    stop()
+    if(completed[form]===reset)delete completed[form]
+    if(!ended)stop()
     for(const link of downloads)URL.revokeObjectURL(link.href)
     if(!items){
+      $('receiveTab').classList.remove('unread')
       $('code').value=''
       $('code').setCustomValidity('')
     }
@@ -240,13 +310,21 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
     clearTimeout(timer)
     playback?.abort()
     controller.abort()
-    pc?.close()
+    if(session){
+      delete session.active[form]
+      dc?.close()
+      if(dc===session.first)disconnect(session)
+    }else{
+      pairing=null
+      pc?.close()
+    }
     writer?.abort().catch(()=>{})
   }
   function fail(err){
     if(ended)return
     stop()
     screen('Transfer stopped',err?.message||(lan?localError:null)||'The other device disconnected. Get a new code and try again.',false)
+    completed[form]=reset
     button('Start over',reset)
   }
   function timeout(){
@@ -304,12 +382,36 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
     c.binaryType='arraybuffer'
     let index=0,info,offset,chunks,ack=0,started,totalBytes=0,totalTime=0
     const send=obj=>c.send(JSON.stringify(obj))
+    function retain(){
+      if(session || ended || paired)return
+      session=keepConnection(pc,c,lan)
+      session.active[form]=fail
+    }
+    function finishBatch(){
+      ended=true
+      clearInterval(meterTimer)
+      controller.abort()
+      c.onmessage=c.onopen=c.onclose=null
+      delete session.active[form]
+      completed[form]=reset
+      if(items){
+        if(message)$('note').value=''
+        else{
+          files=[]
+          $('picker').value=''
+          $('choose').innerHTML='Drop files here or <span>browse</span>'
+          $('detail').textContent='Any file type · No size cap'
+        }
+      }else if(c!==session.first)c.close()
+    }
     const offer=()=>{
       const file=items[index]
-      send({name:file.name,size:file.size,message:!!message,last:index===items.length-1})
+      send({name:file.name,size:file.size,message:!!message,last:index===items.length-1,repeat:true})
       screen('Connected','Preparing '+file.name)
     }
-    c.onopen=()=>{
+    function opened(){
+      c.onopen=null
+      if(ended)return
       playback?.abort()
       clearTimeout(timer)
       route.textContent=lan?'Local network only':'Direct WebRTC'
@@ -319,6 +421,8 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
       if(items)offer()
       else screen('Connected','Preparing transfer…')
     }
+    c.onopen=opened
+    if(c.readyState==='open')opened()
     c.onclose=()=>fail()
     function begin(file){
       offset=ack=0
@@ -424,7 +528,8 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
         chunks=[]
         state='data'
         begin(info)
-        send({ready:true})
+        if(info.repeat===true)retain()
+        send({ready:true,repeat:!!session})
       }catch(err){if(err.name==='AbortError')state='pending';else fail(err)}
     }
     let state=items?'ready':'offer'
@@ -447,6 +552,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
       const m=JSON.parse(data)
       if(items){
         if(state==='ready'&&m.ready){
+          if(m.repeat===true)retain()
           state='sending'
           begin(items[index])
           pump().catch(fail)
@@ -457,9 +563,11 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
           finishFile(items[index].size)
           if(++index===items.length){
             send({done:true})
-            screen('Transfer complete','You can close this tab.',false)
+            screen('Transfer complete',session?'Ready for another transfer.':'You can close this tab.',false)
             summary()
             button('Send again',reset)
+            if(session)return finishBatch()
+            pairing=null
             ended=true
             controller.abort()
             c.onclose=()=>pc.close()
@@ -504,9 +612,10 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
           saved()
         }
       }else if(state==='done'&&m.done){
-        stop()
+        if(session)finishBatch()
+        else stop()
         summary()
-        button('Receive again',reset,'secondary')
+        button(session?'Done':'Receive again',reset,'secondary')
       }else throw Error('Incomplete or invalid transfer.')
     }
     let queue=Promise.resolve()
@@ -562,6 +671,12 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
     }
   }
   try{
+    if(session){
+      pc=session.pc
+      screen('Connected','Preparing transfer…')
+      channel(incoming||pc.createDataChannel('parcel-next'))
+      return
+    }
     screen(items?'Creating code…':'Connecting…','Keep this page open.')
     if(qrOnly){
       const scan=async(kind,token)=>{
@@ -656,7 +771,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
           const m=JSON.parse(line)
           if(m.id){
             id=m.id;key=m.key
-            screen(lan?'Local network code':'Your share code','Anyone with this code can receive immediately. Keep this tab open. Expires in 5 minutes.',false)
+            screen(lan?'Local network code':'Your share code','Share privately. Whoever joins can send and receive until disconnected. Code expires in 5 minutes.',false)
             const input=add('input','')
             input.readOnly=true
             input.value=id
@@ -712,7 +827,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
 }
 function receiveLink(){
   const link=/^#(lan-)?([0-9]{4})$/.exec(location.hash)
-  if(!link || $('join').hidden)return
+  if(!link || paired || pairing || $('join').hidden)return
   $('code').value=link[2]
   $('code').setCustomValidity('')
   history.replaceState(null,'','/')

@@ -86,6 +86,18 @@ with sync_playwright() as p:
                 }""",[samples,rate])
             assert d.value.path().read_bytes()==payload
             assert laptop.evaluate('window.stopped')
+            for device in (sender,receiver):
+                device.locator('#disconnect').wait_for()
+                device.evaluate('window.originalConnection=paired.pc')
+            if receiver==phone: phone.click('#sendTab')
+            receiver.click('#textTab')
+            receiver.fill('#note','Reply without another QR')
+            receiver.click('#generate')
+            assert sender.input_value('#receiving textarea')=='Reply without another QR'
+            assert laptop.evaluate("window.events")==['mic','module']
+            for device in (sender,receiver):
+                assert device.evaluate('paired.pc===originalConnection')
+            print('Return message without another scan or microphone request passed')
             print('Single QR, sound, byte match, microphone release passed', 'phone to laptop' if reverse else 'laptop to phone')
         except Exception:
             for page in (laptop,phone):print(page.inner_text('#sending'),page.inner_text('#receiving'))
