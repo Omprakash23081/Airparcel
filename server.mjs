@@ -1,9 +1,11 @@
+import { ReconnectRooms } from './reconnect.mjs'
 import http from 'node:http'
 import { readFileSync } from 'node:fs'
 import { randomInt, randomUUID } from 'node:crypto'
 
 const assets = new Map(['pair-input.js','pair-sound.js','offline.js','jsQR.js','sw.js','index.html','style.css','qr.js','app.js','icon.svg','robots.txt','sitemap.xml','phone-to-computer.html','send-large-videos.html'].map(name =>
   [name==='index.html'?'/':'/'+name.replace(/\.html$/,''), readFileSync(new URL(name, import.meta.url))]))
+const reconnect=new ReconnectRooms()
 const rooms = new Map()
 const code = () => String(randomInt(10000)).padStart(4,'0')
 // Bound failed guesses across the single service instance as well as per client.
@@ -31,7 +33,13 @@ const server = http.createServer(async (req,res)=>{
     let body=''
     req.setEncoding('utf8')
     for await(const part of req){body+=part;if(body.length>65536)return fail(413)}
-    const {id,key,sdp,lan}=JSON.parse(body)
+    const data=JSON.parse(body)
+    if(req.url==='/resume'){
+      const {status,...result}=await reconnect.exchange(data)
+      res.writeHead(status,{'Content-Type':'application/json'})
+      return res.end(JSON.stringify(result))
+    }
+    const {id,key,sdp,lan}=data
     if(req.url==='/create'){
       if(rooms.size>=1000)return fail(503)
       let id=code()

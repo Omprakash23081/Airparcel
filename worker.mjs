@@ -1,3 +1,4 @@
+import { ReconnectRooms } from './reconnect.mjs'
 import { DurableObject } from 'cloudflare:workers'
 
 const headers = {'Cache-Control':'no-store','Content-Type':'application/json'}
@@ -6,7 +7,7 @@ const reply = (status, body=null) => new Response(body,{status,headers})
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname
-    if (request.method !== 'POST' || !['/create','/join','/answer'].includes(path)) return reply(404)
+    if (request.method !== 'POST' || !['/create','/join','/answer','/resume'].includes(path)) return reply(404)
     if (!request.headers.get('Content-Type')?.startsWith('application/json')) return reply(415)
     const size = Number(request.headers.get('Content-Length'))
     if (!size || size > 65536) return reply(413)
@@ -21,6 +22,7 @@ export default {
 
 // Only active handshakes live in memory. Files and messages stay on WebRTC.
 export class Pairing extends DurableObject {
+  reconnect = new ReconnectRooms()
   rooms = new Map()
   misses = new Map()
   window = 0
@@ -31,6 +33,10 @@ export class Pairing extends DurableObject {
     let data
     try { data = await req.json() } catch { return reply(400) }
     if (!data || typeof data !== 'object') return reply(400)
+    if(path==='/resume'){
+      const {status,...result}=await this.reconnect.exchange(data)
+      return reply(status,JSON.stringify(result))
+    }
     if (path === '/create') return this.create(data.lan===true)
     const {id,key,sdp} = data
     const room = this.rooms.get(id)

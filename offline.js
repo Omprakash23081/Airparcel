@@ -14,7 +14,7 @@ function setMode(value){
 async function checkNetwork(){
   probe?.abort()
   const request=probe=new AbortController()
-  if(!navigator.onLine)return setMode(true)
+  if(!navigator.onLine&&!localSite)return setMode(true)
   const timer=setTimeout(()=>request.abort(),4000)
   try{
     const response=await fetch('/icon.svg?network',{cache:'no-store',signal:request.signal})
@@ -32,7 +32,7 @@ function setupOffline(){
   if('serviceWorker' in navigator){
     const old=navigator.serviceWorker.controller
     if(old)navigator.serviceWorker.addEventListener('controllerchange',()=>{
-      if(!paired&&!pairing&&!files.length&&!$('note').value&&!$('code').value&&!$('join').hidden&&!$('compose').hidden&&!location.hash){
+      if(!paired&&!pairing&&!recovery&&!files.length&&!$('note').value&&!$('code').value&&!$('join').hidden&&!$('compose').hidden&&!location.hash){
         location.reload()
       }else $('ready').textContent='Update ready. Refresh after your transfer.'
     },{once:true})

@@ -149,14 +149,135 @@ function localDescription(sdp){
 // own ordered data channel so sending and receiving can progress independently.
 let paired=null, pairing=null
 const completed={}
-function keepConnection(pc,first,lan){
-  const link={pc,first,lan,active:{}}
+// Keep credentials inside this tab. Only an actual reload or a broken link
+// may use them, never an ordinary visit or a link with a new pairing code.
+const resumeKey='airparcel-rejoin-v1'
+const resumeTTL=90000
+let recovery=null
+function remember(ticket){
+  try{
+    if(ticket)sessionStorage.setItem(resumeKey,JSON.stringify(ticket))
+    else sessionStorage.removeItem(resumeKey)
+  }catch{}
+}
+function savedTicket(){
+  try{
+    const ticket=JSON.parse(sessionStorage.getItem(resumeKey))
+    if(ticket && /^[a-f0-9]{64}$/.test(ticket.token) && ticket.until>Date.now())return ticket
+  }catch{}
+}
+function sessionNonce(){
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')
+}
+function unlockPairing(){
+  document.body.classList.remove('recovering')
+  $('join').inert=false
+  $('generate').disabled=false
+  $('scanSend').disabled=false
+}
+function cancelRecovery(){
+  if(!recovery)return
+  recovery.abort()
+  recovery=null
+  remember(null)
+  unlockPairing()
+  $('disconnect').hidden=true
+  $('disconnect').onclick=null
+  $('connectionState').textContent='Disconnected · Pair again to share'
+}
+function delay(ms,signal){
+  return new Promise(resolve=>{
+    const finish=()=>{clearTimeout(timer);signal.removeEventListener('abort',finish);resolve()}
+    const timer=setTimeout(finish,ms)
+    signal.addEventListener('abort',finish,{once:true})
+    if(signal.aborted)finish()
+  })
+}
+async function restoreLink(ticket){
+  if(!ticket || recovery || paired || pairing)return
+  remember(ticket)
+  const job=recovery=new AbortController()
+  const {signal}=job
+  const expiry=setTimeout(cancelRecovery,Math.max(0,ticket.until-Date.now()))
+  document.body.classList.add('recovering')
+  $('join').inert=true
+  $('generate').disabled=true
+  $('scanSend').disabled=true
+  $('connection').hidden=false
+  $('disconnect').hidden=false
+  $('disconnect').textContent='Cancel retry'
+  $('disconnect').onclick=cancelRecovery
+  async function exchange(step,sdp,round){
+    const response=await fetch('/resume',{method:'POST',signal,headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({token:ticket.token,step,sdp,round})})
+    if(!response.ok)throw Error('Waiting for the other tab')
+    return response.json()
+  }
+  try{
+    while(!signal.aborted && ticket.until>Date.now()){
+      $('connectionState').textContent=offline&&!localSite?'Waiting for internet to reconnect…':'Reconnecting to your device…'
+      if(offline&&!localSite){
+        await delay(3000,signal)
+        if(!signal.aborted)await checkNetwork()
+        continue
+      }
+      const peer=new RTCPeerConnection({iceServers:ticket.lan?[]:[{urls:'stun:stun.l.google.com:19302'}]})
+      let channel
+      const close=()=>peer.close()
+      signal.addEventListener('abort',close,{once:true})
+      const description=async type=>{
+        await peer.setLocalDescription(type==='offer'?await peer.createOffer():await peer.createAnswer())
+        for(let i=0;i<40 && peer.iceGatheringState!=='complete'&&!signal.aborted;i++)await delay(100,signal)
+        const sdp=peer.localDescription.sdp
+        return ticket.lan?localDescription(sdp):sdp
+      }
+      const remote=async(type,sdp)=>peer.setRemoteDescription({type,sdp:ticket.lan?localDescription(sdp):sdp})
+      try{
+        if(ticket.caller){
+          channel=peer.createDataChannel('parcel-control')
+          const answer=await exchange('offer',await description('offer'))
+          await remote('answer',answer.sdp)
+        }else{
+          peer.ondatachannel=e=>{if(e.channel.label==='parcel-control')channel=e.channel}
+          const offer=await exchange('wait')
+          await remote('offer',offer.sdp)
+          await exchange('answer',await description('answer'),offer.round)
+        }
+        for(let i=0;i<120&&!signal.aborted&&channel?.readyState!=='open';i++)await delay(100,signal)
+        if(!signal.aborted && channel?.readyState==='open'){
+          signal.removeEventListener('abort',close)
+          recovery=null
+          unlockPairing()
+          keepConnection(peer,channel,ticket.lan,ticket)
+          return
+        }
+      }catch{}
+      signal.removeEventListener('abort',close)
+      peer.close()
+      await delay(1800,signal)
+    }
+  }finally{
+    clearTimeout(expiry)
+    if(recovery===job)cancelRecovery()
+  }
+}
+function keepConnection(pc,first,lan,ticket){
+  const link={pc,first,lan,ticket,active:{}}
+  function renew(){
+    if(ticket){
+      ticket.until=Date.now()+resumeTTL
+      remember(ticket)
+    }
+  }
+  renew()
+  link.renew=setInterval(renew,30000)
   paired=link
   pairing=null
   document.body.classList.add('paired')
   $('connection').hidden=false
   $('connectionState').textContent='Connected · Send and receive until disconnected'
   $('disconnect').hidden=false
+  $('disconnect').textContent='Disconnect'
   $('disconnect').onclick=()=>disconnect(link)
   setMode(offline)
   pc.ondatachannel=({channel})=>{
@@ -168,39 +289,63 @@ function keepConnection(pc,first,lan){
   }
   pc.onconnectionstatechange=()=>{
     if(paired!==link)return
-    if(['closed','failed'].includes(pc.connectionState))disconnect(link)
+    if(['closed','failed'].includes(pc.connectionState))disconnect(link,'lost')
     if(pc.connectionState==='disconnected'){
       $('connectionState').textContent='Reconnecting…'
-      setTimeout(()=>{if(pc.connectionState==='disconnected')disconnect(link)},7000)
+      clearTimeout(link.grace)
+      link.grace=setTimeout(()=>{if(pc.connectionState==='disconnected')disconnect(link,'lost')},15000)
     }else if(pc.connectionState==='connected'){
       $('connectionState').textContent='Connected · Send and receive until disconnected'
     }
   }
-  first.addEventListener('close',()=>disconnect(link),{once:true})
+  first.addEventListener('message',event=>{
+    if(event.data==='leave')disconnect(link,'remote')
+  })
+  first.addEventListener('close',()=>disconnect(link,'lost'),{once:true})
   return link
 }
-function disconnect(link){
+function disconnect(link,reason='manual'){
   if(!link||paired!==link)return
   paired=null
+  clearInterval(link.renew)
+  clearTimeout(link.grace)
+  const ticket=(reason==='lost'||reason==='reload')&&link.ticket
+  if(ticket)ticket.until=Date.now()+resumeTTL
+  remember(ticket)
+  if(reason==='manual'&&link.first.readyState==='open'){
+    try{link.first.send('leave')}catch{}
+  }
   document.body.classList.remove('paired')
   $('connectionState').textContent='Disconnected · Pair again to share'
   $('disconnect').hidden=true
   $('disconnect').onclick=null
   link.pc.ondatachannel=null
   link.pc.onconnectionstatechange=null
-  for(const cancel of Object.values(link.active))cancel(Error('Device disconnected. Pair again to continue.'))
+  for(const cancel of Object.values(link.active))cancel(Error('Connection interrupted. Send the unfinished file again after pairing.'))
   link.first.close()
-  link.pc.close()
+  if(reason==='manual')setTimeout(()=>link.pc.close(),400)
+  else link.pc.close()
   $('code').value=''
   $('code').setCustomValidity('')
   setMode(offline)
+  if(reason==='reload')return
   checkNetwork()
+  if(ticket)restoreLink(ticket)
 }
-window.addEventListener('pagehide',()=>disconnect(paired))
+window.addEventListener('pagehide',()=>{
+  disconnect(paired,'reload')
+  if(recovery){
+    const saved=savedTicket()
+    cancelRecovery()
+    remember(saved)
+  }
+})
+window.addEventListener('pageshow',e=>{if(e.persisted)restoreLink(savedTicket())})
 const localSite=privateHost(location.hostname)||location.hostname==='localhost'
 if(localSite)document.querySelector('.tip').lastChild.textContent='Offline pairing is active. Open this same local address on both devices and keep both tabs open.'
 setupOffline()
 async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,showOffer=!!items,session=null,incoming=null){
+  if(recovery)return
   if(!session && (paired||pairing)){
     if(pairing)selectDirection(pairing==='join')
     return
@@ -313,7 +458,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
     if(session){
       delete session.active[form]
       dc?.close()
-      if(dc===session.first)disconnect(session)
+      if(dc===session.first)disconnect(session,dc.readyState==='closed'?'lost':'manual')
     }else{
       pairing=null
       pc?.close()
@@ -382,9 +527,12 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
     c.binaryType='arraybuffer'
     let index=0,info,offset,chunks,ack=0,started,totalBytes=0,totalTime=0
     const send=obj=>c.send(JSON.stringify(obj))
-    function retain(){
+    const nonce=sessionNonce()
+    function retain(other){
       if(session || ended || paired)return
-      session=keepConnection(pc,c,lan)
+      const ticket=typeof other==='string'&&/^[0-9a-f]{32}$/.test(other)
+        ? {token:items?nonce+other:other+nonce,caller:!!items,lan}:null
+      session=keepConnection(pc,c,lan,ticket)
       session.active[form]=fail
     }
     function finishBatch(){
@@ -406,7 +554,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
     }
     const offer=()=>{
       const file=items[index]
-      send({name:file.name,size:file.size,message:!!message,last:index===items.length-1,repeat:true})
+      send({name:file.name,size:file.size,message:!!message,last:index===items.length-1,repeat:true,nonce})
       screen('Connected','Preparing '+file.name)
     }
     function opened(){
@@ -528,8 +676,8 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
         chunks=[]
         state='data'
         begin(info)
-        if(info.repeat===true)retain()
-        send({ready:true,repeat:!!session})
+        if(info.repeat===true)retain(info.nonce)
+        send({ready:true,repeat:!!session,nonce})
       }catch(err){if(err.name==='AbortError')state='pending';else fail(err)}
     }
     let state=items?'ready':'offer'
@@ -552,7 +700,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
       const m=JSON.parse(data)
       if(items){
         if(state==='ready'&&m.ready){
-          if(m.repeat===true)retain()
+          if(m.repeat===true)retain(m.nonce)
           state='sending'
           begin(items[index])
           pump().catch(fail)
@@ -835,4 +983,6 @@ function receiveLink(){
   $('receiving').scrollIntoView({block:'center'})
 }
 window.addEventListener('hashchange',receiveLink)
-receiveLink()
+const previous=performance.getEntriesByType('navigation')[0]?.type==='reload'&&!location.hash?savedTicket():null
+if(previous)restoreLink(previous)
+else {remember(null);receiveLink()}

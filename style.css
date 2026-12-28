@@ -142,3 +142,5 @@ section video{width:min(100%,230px);height:min(29vh,196px);background:#191831;ob
 #waiting,.paired #join{display:none}
 .paired #join:not([hidden])+#waiting{display:block;padding:30px 10px;text-align:center}
 @media(max-width:740px){#connection{font-size:13px;padding:8px 12px}}
+
+.recovering #generate,.recovering #scanSend,.recovering #join{pointer-events:none;opacity:.5}
