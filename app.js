@@ -5,7 +5,12 @@ function bytes(n){
   const i=Math.min(units.length-1,Math.floor(Math.log2(Math.max(n,1))/10))
   return (n/1024**i).toFixed(i===0?0:i>=3?2:1)+' '+units[i]
 }
-$('help').onclick=()=>document.querySelector('dialog').showModal()
+$('help').onclick=()=>{
+  const dialog=document.querySelector('dialog')
+  dialog.querySelector('details').open=false
+  dialog.showModal()
+  dialog.scrollTop=0
+}
 $('close').onclick=()=>document.querySelector('dialog').close()
 let files=[], textMode=false
 function selectDirection(receive){
@@ -123,7 +128,9 @@ $('join').onsubmit=e=>{
 }
 $('code').oninput=()=>{
   const input=$('code')
-  input.value=input.value.trim()
+  // Accept a code copied with spaces, but never truncate a longer code.
+  const cleaned=input.value.replace(/\s/g,'')
+  if(input.value!==cleaned)input.value=cleaned
   const valid=/^[0-9]{4}$/.test(input.value)
   input.setCustomValidity(valid?'':'Enter the 4-digit code.')
   if(valid)$('join').requestSubmit()
@@ -487,8 +494,9 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
   }
   function screen(title,description,active=true){
     clearInterval(meterTimer)
+    panel.classList.remove('share-code')
     panel.replaceChildren()
-    add('h3',title)
+    add('h3',title).setAttribute('role','status')
     if(description)add('p',description)
     for(const link of downloads)panel.append(link)
     if(route.textContent)panel.append(route)
@@ -528,13 +536,14 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
     const limit=path==='create'?setTimeout(()=>request.abort(),7000):null
     try{r=await fetch('/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:request.signal})}
     catch(err){
-      if(!ended && isSecureContext && path!=='answer'){
+      if(!ended && isSecureContext && path!=='answer' && !localSite){
         setMode(true)
         throw Error('Pairing server unreachable. Start over to pair with offline QR.')
       }
       throw err
     }
     finally{clearTimeout(limit)}
+    if(ended)throw Error('Transfer cancelled.')
     if(r.status===429)throw Error('Too many incorrect codes. Wait a minute and try again.')
     if(r.status===503)throw Error('Server busy. Try again in a minute.')
     if(!r.ok)throw Error('Code unavailable. Check it or ask for a new one.')
@@ -564,8 +573,12 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
   function copy(value){
     const btn=button('Copy',async()=>{
       try{await navigator.clipboard.writeText(value);btn.textContent='Copied!'}
-      catch{panel.querySelector('input,textarea').select();btn.textContent='Selected — copy manually'}
+      catch{
+        const target=panel.querySelector('input,textarea')
+        if(target){target.select();btn.textContent='Selected'}
+      }
     })
+    return btn
   }
   window.addEventListener('pagehide',stop,{signal:controller.signal})
   function channel(c){
@@ -601,7 +614,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
           files=[]
           $('picker').value=''
           $('choose').innerHTML='Drop files here or <span>browse</span>'
-          $('detail').textContent='Any file type · No size cap'
+          $('detail').textContent='Any file type · Original quality'
         }
       }else if(c!==session.first)c.close()
     }
@@ -803,7 +816,9 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
           if(info.message){
             const value=await blob.text()
             screen('Text received','',false)
-            add('textarea',value).readOnly=true
+            const received=add('textarea',value)
+            received.readOnly=true
+            received.setAttribute('aria-label','Received text')
             copy(value)
             saved()
           }else{
@@ -1028,6 +1043,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
       let buffer='',key
       while(!ended){
         const part=await reader.read()
+        if(ended)return
         if(part.done)throw Error('The code expired. Generate a new one.')
         buffer+=part.value
         const lines=buffer.split('\n')
@@ -1036,11 +1052,16 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
           const m=JSON.parse(line)
           if(m.id){
             id=m.id;key=m.key
-            screen(lan?'Local network code':'Your share code','Share privately. Whoever joins can send and receive until disconnected. Code expires in 5 minutes.',false)
+            screen(lan?'Local network code':'Your share code','Expires in 5 minutes. Share only with someone you trust.',false)
+            panel.classList.add('share-code')
+            const row=add('div','')
+            row.className='code-row'
             const input=add('input','')
             input.readOnly=true
             input.value=id
-            copy(input.value)
+            input.setAttribute('aria-label','Your 4-digit share code')
+            const copyCode=copy(input.value)
+            row.append(input,copyCode)
             const qr=new QRCode(-1,0)
             qr.addData(location.origin+'/#'+id)
             qr.make()
@@ -1056,12 +1077,14 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
             }))
             add('p',['localhost','127.0.0.1'].includes(location.hostname)?
               'Local preview only. For phone scanning, run Start-LAN.cmd and open the Wi-Fi address before creating a code.':
-              'Scan with your phone camera to receive.')
-            if(!lan)button('Create offline QR',()=>{
+              'Scan to pair and share in both directions.')
+            const actions=add('div','')
+            actions.className='pair-actions'
+            if(!lan)actions.append(button('Create offline QR',()=>{
               stop()
               transfer(items,null,message,true,true)
-            },'scan-link')
-            button('Cancel',reset,'secondary')
+            },'scan-link'))
+            actions.append(button('Cancel',reset,'secondary'))
           }else{
             timeout()
             screen('Connecting…','Keep this page open.')

@@ -1,5 +1,5 @@
 *{box-sizing:border-box}
-:root{font-family:Inter,"Segoe UI",Arial,sans-serif;color:#191831;--purple:#6843ed;--gray:#69697f}
+:root{font-family:system-ui,"Segoe UI",Arial,sans-serif;color:#191831;--purple:#6843ed;--gray:#59596f}
 body{margin:0;background:radial-gradient(ellipse at 50% 45%,#ede9ff,transparent 68%),#f8f8fe;min-height:100vh}
 header,.brand,button,h2,footer,footer span,.tip{display:flex;align-items:center}
 header{justify-content:space-between;width:100%;padding:18px clamp(24px,3.4vw,72px)}
@@ -12,7 +12,7 @@ button{background:none;border:0;cursor:pointer;justify-content:center;gap:8px;fo
 button:hover{color:var(--purple)}
 #help{min-height:36px;font-size:15px;color:#51516a}
 main{width:min(924px,92%);margin:clamp(8px,1.5vh,20px) auto 0;text-align:center;padding-bottom:38px}
-h1{margin:0;letter-spacing:-.055em;font-size:clamp(36px,4.6vw,62px);line-height:1.12}
+h1{margin:0;letter-spacing:-.05em;font-size:clamp(36px,4.6vw,62px);line-height:1.12}
 h1 span,#choose span{color:var(--purple)}
 .lead,p,label,small,.tip,footer{color:var(--gray);line-height:1.5}
 .lead{font-size:18px;margin:10px 0 28px}
@@ -41,7 +41,7 @@ label{font-size:16px;margin:10px 0 16px}
 input{width:100%;background:#fbfbfe;border:1px solid #ddddeb;border-radius:13px;text-align:center;font:600 clamp(20px,2vw,27px) monospace;letter-spacing:.1em;height:72px;text-transform:uppercase}
 input::placeholder{color:#a3a2b6}
 .tip{margin-top:auto;gap:12px;background:#f6f6fb;padding:17px;border-radius:13px;font-size:14px;align-items:flex-start}
-.tip svg{color:#878599}
+.tip svg{color:#777487;flex:none}
 footer{justify-content:center;gap:24px;font-size:14px;margin-top:36px}
 footer span{gap:8px}
 footer svg{width:17px}
@@ -144,3 +144,58 @@ section video{width:min(100%,230px);height:min(29vh,196px);background:#191831;ob
 @media(max-width:740px){#connection{font-size:13px;padding:8px 12px}}
 
 .recovering #generate,.recovering #scanSend,.recovering #join{pointer-events:none;opacity:.5}
+
+/* Keep the transfer controls readable on narrow screens and at high zoom. */
+:focus-visible{outline:3px solid #6243db;outline-offset:3px}
+button,input,textarea,summary{touch-action:manipulation}
+button:disabled{cursor:wait;opacity:.65}
+#drop:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid #d7ceff;outline-offset:1px;border-color:var(--purple)}
+#sending h3,#receiving h3,#waiting h3{font-size:21px;letter-spacing:-.45px;line-height:1.25;margin:14px 0 10px}
+#sending p,#receiving p,#waiting p{font-size:15px;line-height:1.5;margin:10px 0}
+#sending .summary,#receiving .summary{font-size:14px;margin:18px 0}
+#receiving a{padding:10px;border:1px solid #e1ddf7;background:#f8f7fe;border-radius:12px;margin:8px auto;text-decoration:none;font-weight:600}
+#receiving a:hover{text-decoration:underline}
+.code-row,.pair-actions{display:flex;align-items:center;gap:10px;justify-content:center}
+.code-row{margin:17px 0 10px}
+.code-row input{height:56px;min-width:0;font-size:clamp(19px,6.5vw,26px);letter-spacing:.15em;padding:8px}
+.code-row .primary{flex:none;white-space:nowrap;margin:0;width:auto;padding:0 16px;height:56px}
+.share-code canvas{display:block;margin:6px auto 0;max-width:100%;height:auto}
+.pair-actions{gap:22px}
+.pair-actions button{min-height:42px;margin:0}
+#ready:not(:empty){display:flex;align-items:center;gap:7px;justify-content:center;line-height:1.45}
+#ready[data-state=ready]:before{content:'';width:7px;height:7px;border-radius:50%;background:#23865b}
+#codeHint{margin-top:4px}
+#join .tip{line-height:1.5}
+#join .tip svg{flex:none}
+#connectionState{overflow-wrap:anywhere;line-height:1.45}
+dialog{max-height:88dvh;overscroll-behavior:contain}
+dialog h2{outline:none;margin-bottom:16px}
+dialog ol{margin:0;padding:0;list-style:none;counter-reset:steps}
+dialog li{position:relative;counter-increment:steps;padding-left:40px;margin:18px 0}
+dialog li:before{content:counter(steps);position:absolute;left:0;top:-3px;width:28px;height:28px;line-height:28px;text-align:center;background:#eeeaff;color:var(--purple);font-size:14px;font-weight:700;border-radius:50%}
+dialog p,details p,details li{line-height:1.6}
+dialog p{font-size:15px;margin:5px 0 0}
+dialog details{border-top:1px solid #e5e3ed}
+dialog summary{color:#5333c7;font-size:15px}
+@media(max-width:740px){
+  h1{font-size:clamp(30px,9.2vw,37px)}
+  .lead{font-size:15px;max-width:360px;margin:8px auto 18px}
+  dialog{padding:22px}
+  #sending h3,#receiving h3{margin-top:5px}
+  #direction button{font-size:15px}
+  #panels[data-direction] .switch button{height:42px}
+  #panels[data-direction] .pair-actions button{margin:0}
+  #panels[data-direction] #join{min-height:0;gap:6px}
+  #join .tip{margin-top:6px;padding:14px}
+  #network{font-size:15px;margin:0}
+  #network:not([hidden])+#scan{margin-top:10px}
+  footer{margin-top:24px;gap:12px 8px}
+  footer span{gap:4px;flex-direction:column;flex:1}
+  #ready{margin-top:16px}
+  .guides{margin:32px 0 24px;font-size:14px}
+  .faq h2{font-size:20px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .primary,#drop{transition:background-color .14s ease,box-shadow .14s ease}
+  .primary:active{box-shadow:none}
+}

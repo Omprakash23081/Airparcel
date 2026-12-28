@@ -17,14 +17,8 @@ self.addEventListener('fetch',event=>{
   event.respondWith((async()=>{
     const cache=await caches.open(CACHE)
     const cached=await cache.match(url.pathname)
-    if(!cached)return fetch(req)
-    if(req.mode!=='navigate')return cached
-    const controller=new AbortController()
-    const timer=setTimeout(()=>controller.abort(),3000)
-    try{
-      const response=await fetch(req,{signal:controller.signal})
-      return response.ok && response.headers.get('Content-Type')?.includes('text/html')?response:cached
-    }catch{return cached}
-    finally{clearTimeout(timer)}
+    // Serve HTML and scripts from the same installed release. The browser
+    // checks for a new worker in parallel on navigation, even on a slow LAN.
+    return cached || fetch(req)
   })())
 })

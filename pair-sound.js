@@ -96,10 +96,13 @@ const PairSound=(()=>{
         if(!locked){
           history.push(row)
           pos+=step/4
-          if(history.length<sync.length*4)continue
-          const scores=[0,1,2,3].map(match),best=Math.max(...scores)
+          if(history.length<sync.length*4+2)continue
+          const scores=[0,1,2,3,4,5].map(match),best=Math.max(...scores)
           if(best<.42){history.shift();continue}
-          pos+=scores.indexOf(best)*step/4
+          // Wait two quarter-symbols beyond the first match so that a loud
+          // leading edge does not lock the decoder ahead of the signal.
+          if(scores.indexOf(best)>3){history.shift();continue}
+          pos+=(scores.indexOf(best)-2)*step/4
           locked=true
           onSync()
           continue
@@ -187,7 +190,8 @@ async function openReply(bytes,secret,token){
 }
 
 function listenForReply(secret,token,signal,onAnswer,status){
-  let context,stream,node,finished=false
+  let context,stream,node,finished=false,feed
+  const reader=()=>PairSound.receiver(context.sampleRate,received,()=>status('Hearing the reply… Keep the phone close.',true))
   const stop=()=>{
     finished=true
     clearTimeout(timer)
@@ -202,13 +206,18 @@ function listenForReply(secret,token,signal,onAnswer,status){
   },45000)
   signal.addEventListener('abort',stop,{once:true})
   async function received(data){
-    if(finished)return
-    stop()
+    if(finished||!feed)return
+    feed=null
     let reply
     try{if(data)reply=await openReply(data,secret,token)}catch{}
-    if(signal.aborted)return
-    if(reply)onAnswer(reply)
-    else status('Sound was unclear. Retry closer or scan the reply QR.',false)
+    if(finished||signal.aborted)return
+    if(reply){
+      stop()
+      onAnswer(reply)
+    }else{
+      feed=reader()
+      status('Still listening. Move closer and replay the sound, or scan the reply QR.',true)
+    }
   }
   function unavailable(message){
     if(finished)return
@@ -240,22 +249,22 @@ function listenForReply(secret,token,signal,onAnswer,status){
       context=new AudioContext()
       await context.resume()
       if(finished)return
-      const feed=PairSound.receiver(context.sampleRate,received,()=>status('Hearing the reply… Keep the phone close.',true))
+      feed=reader()
       try{
         await context.audioWorklet.addModule('/pair-input.js')
         if(finished)return
         node=new AudioWorkletNode(context,'pair-input')
-        node.port.onmessage=e=>{if(!finished)feed(e.data)}
+        node.port.onmessage=e=>{if(!finished&&feed)feed(e.data)}
         node.onprocessorerror=()=>unavailable('Sound reader stopped. Try again or scan the reply QR.')
       }catch{
         if(finished)return
         // Some browsers cannot load a worklet from the offline cache.
-        node=context.createScriptProcessor(2048,1,1)
-        node.onaudioprocess=e=>{if(!finished)feed(e.inputBuffer.getChannelData(0))}
+        node=context.createScriptProcessor(8192,1,1)
+        node.onaudioprocess=e=>{if(!finished&&feed)feed(e.inputBuffer.getChannelData(0))}
       }
       context.createMediaStreamSource(stream).connect(node)
       node.connect(context.destination)
-      status('Listening · Tap Play pairing sound on the phone now.',true)
+      status('Listening · Scan this QR on your phone. Keep the speaker nearby.',true)
     }catch{
       unavailable('Mic allowed, but the sound reader could not start. Refresh online or scan the reply QR.')
     }

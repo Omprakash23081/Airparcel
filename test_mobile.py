@@ -18,6 +18,16 @@ with sync_playwright() as p:
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             if width==375 and os.getenv('MOBILE_PREVIEW'):
                 page.screenshot(path=direction+'-preview.png')
+    page.tap('#help')
+    assert page.locator('dialog').evaluate('el=>el.scrollTop===0')
+    page.tap('#close')
+    page.tap('#textTab')
+    page.fill('#note','check code layout')
+    page.tap('#generate')
+    page.locator('#sending canvas').wait_for()
+    assert page.locator('.code-row button').evaluate('el=>el.clientWidth>=el.scrollWidth && el.offsetWidth>=60')
+    page.tap('#sending .secondary')
+    page.tap('#files')
     touch=page.context.new_cdp_session(page)
     def swipe(selector,dx,dy=0):
         rect=page.locator(selector).bounding_box()

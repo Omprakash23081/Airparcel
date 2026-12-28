@@ -34,10 +34,18 @@ function setupOffline(){
     if(old)navigator.serviceWorker.addEventListener('controllerchange',()=>{
       if(!paired&&!pairing&&!recovery&&!files.length&&!$('note').value&&!$('code').value&&!$('join').hidden&&!$('compose').hidden&&!location.hash){
         location.reload()
-      }else $('ready').textContent='Update ready. Refresh after your transfer.'
+      }else{
+        delete $('ready').dataset.state
+        $('ready').textContent='Update ready. Refresh after your transfer.'
+      }
     },{once:true})
-    navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready)
-      .then(()=>{$('ready').textContent='Ready for offline use'})
+    navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready)
+      .then(()=>{
+        if(!$('ready').textContent){
+          $('ready').textContent='Ready for offline use'
+          $('ready').dataset.state='ready'
+        }
+      })
       .catch(()=>{$('ready').textContent='Offline storage unavailable. Keep this tab open.'})
   }else $('ready').textContent='Offline storage unavailable. Keep this tab open.'
   for(const event of ['online','offline','pageshow'])window.addEventListener(event,checkNetwork)

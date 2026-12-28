@@ -20,7 +20,7 @@
 <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
 </svg>
 <header><div class="brand"><svg><use href="#plane"/></svg>Airparcel</div><button id="help"><svg><use href="#info"/></svg>How it works</button></header>
-<main><h1>Share files <span>instantly.</span></h1><p class="lead">Send files and text directly between devices with a QR code or 4 digits.</p>
+<main><h1>Share files <span>instantly.</span></h1><p class="lead">Send files and text directly. Scan a QR code or enter four digits.</p>
 <div id="connection" hidden><span id="connectionState" role="status"></span><button id="disconnect">Disconnect</button></div>
 <div id="direction" role="group" aria-label="Transfer direction" hidden>
 <button id="sendTab" aria-pressed="true" aria-controls="sendPanel"><svg aria-hidden="true"><use href="#up"/></svg>Send</button>
@@ -38,17 +38,17 @@
 <g transform="rotate(-17 56 54)"><rect x="29" y="24" rx="8" width="48" height="57" fill="#ff965b"/><path d="M48 64V42l17-3v20" stroke="white" stroke-width="4"/><ellipse cx="43" cy="64" rx="7" ry="5" fill="white"/></g>
 <g transform="rotate(16 106 54)"><rect x="83" y="23" width="47" height="57" rx="8" fill="#50b7ec"/><path d="m102 41 16 10-16 10Z" fill="white"/></g>
 <rect x="51" y="8" width="58" height="72" rx="11" fill="url(#violet)" stroke="white" stroke-width="3"/><circle cx="71" cy="31" r="6" fill="#ffe894"/><path d="m60 61 13-16 7 8 11-15 9 13v12H60Z" fill="white"/></svg>
-<strong id="choose">Drop files here or <span>browse</span></strong><small id="detail">Any file type · No size cap</small></button>
+<strong id="choose">Drop files here or <span>browse</span></strong><small id="detail">Any file type · Original quality</small></button>
 <textarea id="note" hidden placeholder="Type or paste your text here…" aria-label="Text to share"></textarea>
 <button class="primary" id="generate">Get share code <b>→</b></button><button id="scanSend" class="scan-link" hidden>Scan to send</button></div>
-<div id="sending" hidden></div></section>
+<div id="sending" hidden aria-label="Send status"></div></section>
 <section id="receivePanel" aria-label="Receive"><h2><svg><use href="#down"/></svg>Receive</h2>
-<form id="join"><div id="onlineFields"><label for="code">Enter the 4-digit code from the sender</label><input id="code" placeholder="0000" inputmode="numeric" pattern="[0-9]{4}" autocomplete="off" spellcheck="false" required>
+<form id="join"><div id="onlineFields"><label for="code" id="codeHint">Enter the sender’s 4-digit code</label><input id="code" placeholder="0000" aria-describedby="codeHint" inputmode="numeric" pattern="[0-9]{4}" autocomplete="off" spellcheck="false" required>
 <button class="primary">Receive <svg><use href="#down"/></svg></button></div>
 <p id="network" hidden>Offline · Keep Wi-Fi on. Join the same router or laptop hotspot, even if your phone says “No internet”.</p><button type="button" id="scan" class="scan-link">Scan offline QR</button><button type="button" class="scan-link" hidden id="showReceive">Show QR to receive</button>
-<div class="tip"><svg><use href="#info"/></svg>Keep both tabs open. Airparcel automatically tries your local network first, then a direct internet connection.</div></form>
+<div class="tip"><svg><use href="#info"/></svg>Keep both tabs open until the transfer finishes. Airparcel tries your local network first.</div></form>
 <div id="waiting"><h3>Ready to receive</h3><p>Files and text from the connected device will appear here automatically.</p></div>
-<div id="receiving" hidden></div></section>
+<div id="receiving" hidden aria-label="Receive status"></div></section>
 </div>
 <footer><span><svg><use href="#lock"/></svg>Encrypted transfer</span><i></i><span><svg viewBox="0 0 24 24"><path d="M3 3l18 18M7 7a6 6 0 0 0 0 12h9m4-2a5 5 0 0 0-3-9A7 7 0 0 0 10 4"/></svg>No cloud storage</span><i></i><span><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg>No sign-up</span></footer>
 <small id="ready" role="status"></small>
@@ -71,5 +71,13 @@
 <details><summary>Where are my files stored?</summary><p>The browsers transfer data directly over WebRTC. Airparcel handles pairing and keeps no cloud copy of your files. Check the receiving device’s Downloads folder or the location you chose.</p></details>
 </article>
 </main>
-<dialog><h2>How it works</h2><p>Pair once and keep both tabs open. Either device can send files or text again while connected. Incoming transfers start automatically. Tap Disconnect to end sharing.</p><p><strong>Offline</strong> · Open this site online once on both devices. On the same Wi-Fi, scan the laptop QR with your phone. The laptop listens automatically when its QR appears. Allow mic access before scanning. The phone plays the pairing sound automatically. Scan the reply QR as a backup.</p><strong>Online</strong><p>1. Choose files or type text, then get a share code.</p><p>2. Give the 4-digit code privately to one person. It expires in 5 minutes. Anyone with the code can receive immediately.</p><p>3. Open this site on the other device, scan the QR code or type the four digits. Text appears automatically. Files download directly or prompt you for a save location.</p><p>Keep both tabs open. Closing the sender ends the session. Direct connections can fail on restrictive networks. For large files, use desktop Chrome or Edge over HTTPS or localhost to save directly to disk.</p><button class="primary" id="close">Got it</button></dialog>
+<dialog aria-labelledby="helpTitle">
+<h2 id="helpTitle" tabindex="-1" autofocus>How it works</h2>
+<ol>
+<li><strong>Choose what to send</strong><p>Select files or type a message in Send.</p></li>
+<li><strong>Pair the devices</strong><p>Scan the QR or enter the 4-digit code in Receive. Share it privately. The first device to join can send and receive.</p></li>
+<li><strong>Keep both tabs open</strong><p>Send more files in either direction. Tap Disconnect when you’re done.</p></li>
+</ol>
+<details><summary>Sharing without internet</summary><p>First open Airparcel online on both devices and wait for “Ready for offline use”. Later, join the same Wi-Fi or hotspot. Show the offline QR on the laptop and allow the mic. Scan it in Airparcel on the phone. The phone plays a pairing sound. If that fails, scan the reply QR.</p></details>
+<button class="primary" id="close">Got it</button></dialog>
 </body></html>
