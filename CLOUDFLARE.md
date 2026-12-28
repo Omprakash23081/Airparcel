@@ -18,6 +18,6 @@ There is no application file-size cutoff. Large files stream to disk in supporti
 
 ## Local transfers
 
-On studysharp.in the sender can select Local network only before creating a code. The receiver follows the same mode automatically. Public pairing requires internet access. Local mode uses host candidates with private addresses or browser mDNS names and no external ICE servers on the final connection. A VPN or routed private network can still carry traffic across the internet. Guest Wi-Fi and client isolation can prevent pairing.
+The public site automatically prefers nearby WebRTC candidates. When both kinds are present and trickle ICE is supported, local candidates get a one-second head start before other routes are added. Otherwise WebRTC chooses the route. A direct internet path is not guaranteed on restricted networks. Page loading and public pairing require internet. The private LAN launcher uses host-only pairing without external ICE servers.
 
 For offline use on a trusted LAN, run Start-LAN.cmd on Windows with Node installed, then open the same printed Wi-Fi URL on both devices. Leave the terminal open. This uses plain HTTP on port 4180 and binds all interfaces. Use only on a trusted network. Direct disk saving may be unavailable over HTTP. Press Ctrl+C to stop the server.

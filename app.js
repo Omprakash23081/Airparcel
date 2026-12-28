@@ -52,24 +52,58 @@ $('code').oninput=()=>{
 function privateHost(address=''){
   return /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.|127\.|f[cd][0-9a-f]{2}:|fe[89ab][0-9a-f]:|::1$)/i.test(address)
 }
+function nearbyCandidate(line){
+  const fields=line.split(/\s+/)
+  return fields[7]==='host' && (privateHost(fields[4]) || fields[4].endsWith('.local'))
+}
 function localDescription(sdp){
   const lines=sdp.split('\r\n').filter(line=>{
     if(!line.startsWith('a=candidate:'))return true
-    const fields=line.split(/\s+/)
-    return fields[7]==='host' && (privateHost(fields[4]) || fields[4].endsWith('.local'))
+    return nearbyCandidate(line)
   })
   if(!lines.some(line=>line.startsWith('a=candidate:')))throw Error('No local address available. Check Wi-Fi and browser permissions.')
   return lines.join('\r\n')
 }
 const localSite=privateHost(location.hostname)||location.hostname==='localhost'
-if(localSite)$('lan').checked=true
-async function transfer(items,id,message,lan=items?$('lan').checked:localSite){
+if(localSite)document.querySelector('.tip').lastChild.textContent='Offline pairing is active. Open this same local address on both devices and keep both tabs open.'
+async function transfer(items,id,message,lan=localSite){
   const panel=$(items?'sending':'receiving'), form=items?'compose':'join'
   const controller=new AbortController()
   let pc,dc,timer,meterTimer,ended=false,writer
   const route=document.createElement('small')
   route.className='route'
   const localError='Local connection failed. Use the same Wi-Fi, allow local network access and avoid guest networks.'
+  // Give host-to-host checks a head start. Keep the original ICE credentials
+  // and add the other candidates to this same connection if LAN doesn't work.
+  async function setPeer(type,sdp){
+    if(lan){
+      await pc.setRemoteDescription({type,sdp:localDescription(sdp)})
+      return
+    }
+    const lines=sdp.split('\r\n')
+    const candidates=lines.filter(line=>line.startsWith('a=candidate:'))
+    const deferred=candidates.filter(line=>!nearbyCandidate(line))
+    if(!deferred.length || deferred.length===candidates.length || !lines.some(line=>/^a=ice-options:.*\btrickle\b/.test(line))){
+      await pc.setRemoteDescription({type,sdp})
+      return
+    }
+    const first=lines.filter(line=>!deferred.includes(line)&&line!=='a=end-of-candidates')
+    await pc.setRemoteDescription({type,sdp:first.join('\r\n')})
+    return async ()=>{
+      // This application negotiates one data channel and no media tracks.
+      if(ended || dc?.readyState==='open')return
+      for(const line of deferred){
+        if(ended || dc?.readyState==='open')return
+        await pc.addIceCandidate({candidate:line.slice(2),sdpMLineIndex:0})
+      }
+      if(!ended)await pc.addIceCandidate(null)
+    }
+  }
+  function allowFallback(resume){
+    if(!resume || ended)return
+    const delay=setTimeout(()=>resume().catch(fail),1000)
+    controller.signal.addEventListener('abort',()=>clearTimeout(delay),{once:true})
+  }
   async function updateRoute(){
     let local=false
     try{
@@ -79,7 +113,7 @@ async function transfer(items,id,message,lan=items?$('lan').checked:localSite){
       const remote=stats.get(pair?.remoteCandidateId)
       const here=stats.get(pair?.localCandidateId)
       local=here?.candidateType==='host' && remote?.candidateType==='host' &&
-        privateHost(remote.address||remote.ip)
+        (privateHost(remote.address||remote.ip)||remote.address?.endsWith('.local'))
     }catch{}
     route.className='route'+(lan||local?' local':'')
     route.textContent=lan?'Local network only':local?'Local network':'Direct WebRTC'
@@ -382,7 +416,7 @@ async function transfer(items,id,message,lan=items?$('lan').checked:localSite){
             input.value=id
             copy(input.value)
             const qr=new QRCode(-1,0)
-            qr.addData(location.origin+'/#'+(lan?'lan-':'')+id)
+            qr.addData(location.origin+'/#'+id)
             qr.make()
             const canvas=add('canvas','')
             canvas.setAttribute('aria-label','Scan to receive')
@@ -401,8 +435,9 @@ async function transfer(items,id,message,lan=items?$('lan').checked:localSite){
           }else{
             timeout()
             screen('Connecting…','Keep this page open.')
-            await pc.setRemoteDescription({type:'offer',sdp:lan?localDescription(m.sdp):m.sdp})
+            const resume=await setPeer('offer',m.sdp)
             await post('answer',{id,key,sdp:await describe(await pc.createAnswer())})
+            allowFallback(resume)
             return
           }
         }
@@ -415,7 +450,7 @@ async function transfer(items,id,message,lan=items?$('lan').checked:localSite){
         stop()
         return transfer(null,id,false,true)
       }
-      await pc.setRemoteDescription({type:'answer',sdp:lan?localDescription(answer.sdp):answer.sdp})
+      allowFallback(await setPeer('answer',answer.sdp))
     }
   }catch(err){fail(err)}
 }

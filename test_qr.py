@@ -9,12 +9,11 @@ with sync_playwright() as p:
  s.on('pageerror',lambda e: print(e))
  s.goto(url)
  s.click('#textTab')
- local=s.is_checked('#lan')
  s.fill('#note','QR demo')
  s.click('#generate')
  pixels=s.locator('canvas').screenshot(timeout=5000)
  link=cv2.QRCodeDetector().detectAndDecode(cv2.imdecode(np.frombuffer(pixels,np.uint8),0))[0]
- assert link==url+'/#'+('lan-' if local else '')+s.input_value('#sending input').replace('-','')
+ assert link==url+'/#'+s.input_value('#sending input').replace('-','')
  r.goto(link)
  assert r.input_value('#receiving textarea')=='QR demo'
  print('QR decoded and text received')

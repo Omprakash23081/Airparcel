@@ -8,7 +8,7 @@ with sync_playwright() as p:
     for page in (s,r):
         page.goto(url,timeout=60000)
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-    s.check('#lan')
+    assert s.locator('#lan').count()==0
     payload=bytes(range(251))*18617
     s.set_input_files('#picker',dict(name='local.bin',mimeType='application/octet-stream',buffer=payload))
     s.click('#generate')
@@ -32,7 +32,7 @@ with sync_playwright() as p:
     s.fill('#note','Local QR test')
     s.click('#generate')
     code=s.input_value('#sending input')
-    r.goto(url+'/#lan-'+code)
+    r.goto(url+'/#'+code)
     assert r.input_value('#receiving textarea')=='Local QR test'
     print('LAN link passed')
     browser.close()

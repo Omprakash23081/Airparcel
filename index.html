@@ -35,13 +35,12 @@
 <rect x="51" y="8" width="58" height="72" rx="11" fill="url(#violet)" stroke="white" stroke-width="3"/><circle cx="71" cy="31" r="6" fill="#ffe894"/><path d="m60 61 13-16 7 8 11-15 9 13v12H60Z" fill="white"/></svg>
 <strong id="choose">Drop files here or <span>browse</span></strong><small id="detail">Any file type · No size cap</small></button>
 <textarea id="note" hidden placeholder="Type or paste your text here…" aria-label="Text to share"></textarea>
-<label class="lan"><input type="checkbox" id="lan">Local network only <small>Same Wi-Fi</small></label>
 <button class="primary" id="generate">Get share code <b>→</b></button></div>
 <div id="sending" hidden></div></section>
 <section><h2><svg><use href="#down"/></svg>Receive</h2>
 <form id="join"><label for="code">Enter the 4-digit code from the sender</label><input id="code" placeholder="0000" inputmode="numeric" pattern="[0-9]{4}" autocomplete="off" spellcheck="false" required>
 <button class="primary">Receive <svg><use href="#down"/></svg></button>
-<div class="tip"><svg><use href="#info"/></svg>Keep both tabs open. On the same Wi-Fi, Airparcel can send directly over your local network.</div></form>
+<div class="tip"><svg><use href="#info"/></svg>Keep both tabs open. Airparcel automatically tries your local network first, then a direct internet connection.</div></form>
 <div id="receiving" hidden></div></section>
 </div>
 <footer><span><svg><use href="#lock"/></svg>Encrypted transfer</span><i></i><span><svg viewBox="0 0 24 24"><path d="M3 3l18 18M7 7a6 6 0 0 0 0 12h9m4-2a5 5 0 0 0-3-9A7 7 0 0 0 10 4"/></svg>No cloud storage</span><i></i><span><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg>No sign-up</span></footer>
@@ -51,11 +50,16 @@
 </nav>
 <article class="faq">
 <h2>File sharing questions</h2>
-<details><summary>Do both devices need the same Wi-Fi?</summary><p>No. By default, the browsers choose a direct route, including a local one when available. For a nearby transfer, select Local network only before getting a code. This limits pairing to local network addresses. The public site still uses internet for page loading and pairing. VPNs can route private traffic over the internet. Keep both tabs open and the devices awake. Some mobile networks, VPNs and office firewalls block direct connections. If pairing fails, try a different network and a fresh code.</p></details>
+<details><summary>Do both devices need the same Wi-Fi?</summary><p>No. Airparcel tries a local connection first when available, then a direct internet connection. The public site uses internet for loading and pairing. Guest Wi-Fi, VPNs and some firewalls may prevent a direct connection.</p></details>
+<details><summary>Can I transfer files without internet?</summary><p>Yes, with a laptop running the local server. Before going offline, download the <a href="https://github.com/Omprakash23081/Airparcel/archive/refs/heads/main.zip">Airparcel project</a>, extract it and install Node.js on your Windows laptop. No app is needed on your phone.</p>
+<ol><li>Connect both devices to the same trusted Wi-Fi or phone hotspot. Run <strong>Start-LAN.cmd</strong> on the laptop and leave the window open.</li>
+<li>Open the same printed address on both devices, including <strong>http://</strong> and <strong>:4180</strong>. Use the laptop’s Wi-Fi address, not localhost or the public website.</li>
+<li>Send as usual with a code or QR scan. Press Ctrl+C in the laptop window when finished.</li></ol>
+<p>Local pairing uses HTTP. Use a private network you trust. Large files may require extra memory because some browsers cannot stream directly to disk over HTTP.</p></details>
 <details><summary>How large a file can I send?</summary><p>Airparcel has no file-size cap. Available storage and browser memory affect what you can receive. For large files, use desktop Chrome or Edge and choose a save location when prompted.</p></details>
 <details><summary>Who can receive my files?</summary><p>Anyone who enters or guesses the four digits first can receive immediately. The code is single-use and expires after five minutes. Share it privately and avoid sending sensitive documents. Cancel if you see an unexpected connection.</p></details>
 <details><summary>Where are my files stored?</summary><p>The browsers transfer data directly over WebRTC. Airparcel handles pairing and keeps no cloud copy of your files. Check the receiving device’s Downloads folder or the location you chose.</p></details>
 </article>
 </main>
-<dialog><h2>How it works</h2><p>1. Choose files or type text, then get a share code.</p><p>2. For same Wi-Fi transfers, you can select Local network only before creating a code. Give the 4-digit code privately to one person. It expires in 5 minutes. Anyone with the code can receive immediately.</p><p>3. Open this site on the other device, scan the QR code or type the four digits. Text appears automatically. Files download directly or prompt you for a save location.</p><p>Keep both tabs open. Closing the sender ends the session. Direct connections can fail on restrictive networks. For large files, use desktop Chrome or Edge over HTTPS or localhost to save directly to disk.</p><button class="primary" id="close">Got it</button></dialog>
+<dialog><h2>How it works</h2><p>1. Choose files or type text, then get a share code.</p><p>2. Give the 4-digit code privately to one person. It expires in 5 minutes. Anyone with the code can receive immediately.</p><p>3. Open this site on the other device, scan the QR code or type the four digits. Text appears automatically. Files download directly or prompt you for a save location.</p><p>Keep both tabs open. Closing the sender ends the session. Direct connections can fail on restrictive networks. For large files, use desktop Chrome or Edge over HTTPS or localhost to save directly to disk.</p><button class="primary" id="close">Got it</button></dialog>
 </body></html>
