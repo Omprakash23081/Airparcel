@@ -48,10 +48,42 @@ $('code').oninput=()=>{
   input.setCustomValidity(valid?'':'Enter the 4-digit code.')
   if(valid)$('join').requestSubmit()
 }
-async function transfer(items,id,message){
+// Host candidates may be hidden behind browser-generated mDNS names.
+function privateHost(address=''){
+  return /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.|127\.|f[cd][0-9a-f]{2}:|fe[89ab][0-9a-f]:|::1$)/i.test(address)
+}
+function localDescription(sdp){
+  const lines=sdp.split('\r\n').filter(line=>{
+    if(!line.startsWith('a=candidate:'))return true
+    const fields=line.split(/\s+/)
+    return fields[7]==='host' && (privateHost(fields[4]) || fields[4].endsWith('.local'))
+  })
+  if(!lines.some(line=>line.startsWith('a=candidate:')))throw Error('No local address available. Check Wi-Fi and browser permissions.')
+  return lines.join('\r\n')
+}
+const localSite=privateHost(location.hostname)||location.hostname==='localhost'
+if(localSite)$('lan').checked=true
+async function transfer(items,id,message,lan=items?$('lan').checked:localSite){
   const panel=$(items?'sending':'receiving'), form=items?'compose':'join'
   const controller=new AbortController()
   let pc,dc,timer,meterTimer,ended=false,writer
+  const route=document.createElement('small')
+  route.className='route'
+  const localError='Local connection failed. Use the same Wi-Fi, allow local network access and avoid guest networks.'
+  async function updateRoute(){
+    let local=false
+    try{
+      const stats=await pc.getStats()
+      const transport=[...stats.values()].find(s=>s.type==='transport' && s.selectedCandidatePairId)
+      const pair=stats.get(transport?.selectedCandidatePairId)
+      const remote=stats.get(pair?.remoteCandidateId)
+      const here=stats.get(pair?.localCandidateId)
+      local=here?.candidateType==='host' && remote?.candidateType==='host' &&
+        privateHost(remote.address||remote.ip)
+    }catch{}
+    route.className='route'+(lan||local?' local':'')
+    route.textContent=lan?'Local network only':local?'Local network':'Direct WebRTC'
+  }
   const downloads=[]
   show(form,false)
   panel.hidden=false
@@ -84,6 +116,7 @@ async function transfer(items,id,message){
     add('h3',title)
     if(description)add('p',description)
     for(const link of downloads)panel.append(link)
+    if(route.textContent)panel.append(route)
     if(active)button('Cancel',reset,'secondary')
   }
   function stop(){
@@ -97,11 +130,11 @@ async function transfer(items,id,message){
   function fail(err){
     if(ended)return
     stop()
-    screen('Transfer stopped',err?.message||'The other device disconnected. Get a new code and try again.',false)
+    screen('Transfer stopped',err?.message||(lan?localError:null)||'The other device disconnected. Get a new code and try again.',false)
     button('Start over',reset)
   }
   function timeout(){
-    timer=setTimeout(()=>fail(Error('Could not connect directly. Try the same Wi-Fi network and a new code.')),35000)
+    timer=setTimeout(()=>fail(Error(lan?localError:'Could not connect directly. Try the same Wi-Fi network and a new code.')),35000)
   }
   async function post(path,data){
     const r=await fetch('/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:controller.signal})
@@ -116,7 +149,7 @@ async function transfer(items,id,message){
       const wait=setTimeout(resolve,3000)
       pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete'){clearTimeout(wait);resolve()}}
     })
-    return pc.localDescription.sdp
+    return lan?localDescription(pc.localDescription.sdp):pc.localDescription.sdp
   }
   function copy(value){
     const btn=button('Copy',async()=>{
@@ -137,6 +170,10 @@ async function transfer(items,id,message){
     }
     c.onopen=()=>{
       clearTimeout(timer)
+      route.textContent=lan?'Local network only':'Direct WebRTC'
+      updateRoute()
+      const ice=pc.sctp?.transport?.iceTransport
+      ice?.addEventListener('selectedcandidatepairchange',updateRoute,{signal:controller.signal})
       if(items)offer()
       else screen('Connected','Preparing transfer…')
     }
@@ -320,14 +357,14 @@ async function transfer(items,id,message){
   }
   try{
     screen(items?'Creating code…':'Connecting…','Keep this page open.')
-    pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]})
+    pc=new RTCPeerConnection({iceServers:lan?[]:[{urls:'stun:stun.l.google.com:19302'}]})
     pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed')fail()
       if(pc.connectionState==='disconnected'){
         setTimeout(()=>{if(pc.connectionState==='disconnected')fail()},7000)
       }}
     if(items){
       pc.ondatachannel=e=>channel(e.channel)
-      const reader=(await post('create',{})).body.pipeThrough(new TextDecoderStream()).getReader()
+      const reader=(await post('create',{lan})).body.pipeThrough(new TextDecoderStream()).getReader()
       let buffer='',key
       while(!ended){
         const part=await reader.read()
@@ -339,13 +376,13 @@ async function transfer(items,id,message){
           const m=JSON.parse(line)
           if(m.id){
             id=m.id;key=m.key
-            screen('Your share code','Anyone with this code can receive immediately. Keep this tab open. Expires in 5 minutes.',false)
+            screen(lan?'Local network code':'Your share code','Anyone with this code can receive immediately. Keep this tab open. Expires in 5 minutes.',false)
             const input=add('input','')
             input.readOnly=true
             input.value=id
             copy(input.value)
             const qr=new QRCode(-1,0)
-            qr.addData(location.origin+'/#'+id)
+            qr.addData(location.origin+'/#'+(lan?'lan-':'')+id)
             qr.make()
             const canvas=add('canvas','')
             canvas.setAttribute('aria-label','Scan to receive')
@@ -364,7 +401,7 @@ async function transfer(items,id,message){
           }else{
             timeout()
             screen('Connecting…','Keep this page open.')
-            await pc.setRemoteDescription({type:'offer',sdp:m.sdp})
+            await pc.setRemoteDescription({type:'offer',sdp:lan?localDescription(m.sdp):m.sdp})
             await post('answer',{id,key,sdp:await describe(await pc.createAnswer())})
             return
           }
@@ -373,17 +410,22 @@ async function transfer(items,id,message){
     }else{
       timeout()
       channel(pc.createDataChannel('parcel'))
-      const answer=await (await post('join',{id,sdp:await describe(await pc.createOffer())})).json()
-      await pc.setRemoteDescription({type:'answer',sdp:answer.sdp})
+      const answer=await (await post('join',{id,lan,sdp:await describe(await pc.createOffer())})).json()
+      if(answer.lan && !lan){
+        stop()
+        return transfer(null,id,false,true)
+      }
+      await pc.setRemoteDescription({type:'answer',sdp:lan?localDescription(answer.sdp):answer.sdp})
     }
   }catch(err){fail(err)}
 }
 function receiveLink(){
-  if(!/^#[0-9]{4}$/.test(location.hash) || $('join').hidden)return
-  $('code').value=location.hash.slice(1)
+  const link=/^#(lan-)?([0-9]{4})$/.exec(location.hash)
+  if(!link || $('join').hidden)return
+  $('code').value=link[2]
   $('code').setCustomValidity('')
   history.replaceState(null,'','/')
-  $('join').requestSubmit()
+  transfer(null,link[2],false,!!link[1]||localSite)
   $('receiving').scrollIntoView({block:'center'})
 }
 window.addEventListener('hashchange',receiveLink)

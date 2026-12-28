@@ -31,7 +31,7 @@ export class Pairing extends DurableObject {
     let data
     try { data = await req.json() } catch { return reply(400) }
     if (!data || typeof data !== 'object') return reply(400)
-    if (path === '/create') return this.create()
+    if (path === '/create') return this.create(data.lan===true)
     const {id,key,sdp} = data
     const room = this.rooms.get(id)
     if (path === '/join') {
@@ -49,6 +49,7 @@ export class Pairing extends DurableObject {
         this.failures++
         return reply(404)
       }
+      if(room.lan && !data.lan) return reply(200,JSON.stringify({lan:true}))
       clearTimeout(room.timer)
       room.timer = setTimeout(()=>this.remove(room),30000)
       const answer = new Promise(resolve=>{room.resolve=resolve})
@@ -62,13 +63,13 @@ export class Pairing extends DurableObject {
     return reply(200,'{}')
   }
 
-  create() {
+  create(lan) {
     if (this.rooms.size >= 1000) return reply(503)
     let id
     do {
       id = String(crypto.getRandomValues(new Uint32Array(1))[0]%10000).padStart(4,'0')
     } while (this.rooms.has(id))
-    const room = {id,key:crypto.randomUUID()}
+    const room = {id,lan,key:crypto.randomUUID()}
     this.rooms.set(id,room)
     const stream = new ReadableStream({
       start: controller=>{

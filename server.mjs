@@ -30,12 +30,12 @@ const server = http.createServer(async (req,res)=>{
     let body=''
     req.setEncoding('utf8')
     for await(const part of req){body+=part;if(body.length>65536)return fail(413)}
-    const {id,key,sdp}=JSON.parse(body)
+    const {id,key,sdp,lan}=JSON.parse(body)
     if(req.url==='/create'){
       if(rooms.size>=1000)return fail(503)
       let id=code()
       while(rooms.has(id)) id=code()
-      const room={id,key:randomUUID(),sender:res}
+      const room={id,lan:lan===true,key:randomUUID(),sender:res}
       rooms.set(id,room)
       room.timer=setTimeout(()=>remove(room),300000)
       res.writeHead(200,{'Content-Type':'application/x-ndjson','X-Accel-Buffering':'no'})
@@ -57,6 +57,7 @@ const server = http.createServer(async (req,res)=>{
     }
     if(!room || typeof sdp!=='string')return fail(404)
     if(req.url==='/join' && !room.receiver){
+      if(room.lan && !lan)return res.end(JSON.stringify({lan:true}))
       clearTimeout(room.timer)
       room.receiver=res
       room.timer=setTimeout(()=>remove(room),30000)

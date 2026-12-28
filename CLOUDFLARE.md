@@ -15,3 +15,9 @@ Free Workers and Durable Objects have separate account quotas. See https://devel
 The four-digit code is a one-time bearer code. Anyone who guesses it before expiry can receive the data. Use a private channel and avoid sensitive files. Both devices must use the same site and stay connected. The browsers use Google STUN for connection discovery. Restrictive networks may block direct WebRTC sessions.
 
 There is no application file-size cutoff. Large files stream to disk in supporting browsers. Other browsers may need enough memory for the whole file. Text uses memory. Keep both devices awake until transfer completion.
+
+## Local transfers
+
+On studysharp.in the sender can select Local network only before creating a code. The receiver follows the same mode automatically. Public pairing requires internet access. Local mode uses host candidates with private addresses or browser mDNS names and no external ICE servers on the final connection. A VPN or routed private network can still carry traffic across the internet. Guest Wi-Fi and client isolation can prevent pairing.
+
+For offline use on a trusted LAN, run Start-LAN.cmd on Windows with Node installed, then open the same printed Wi-Fi URL on both devices. Leave the terminal open. This uses plain HTTP on port 4180 and binds all interfaces. Use only on a trusted network. Direct disk saving may be unavailable over HTTP. Press Ctrl+C to stop the server.

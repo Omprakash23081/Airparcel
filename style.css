@@ -34,7 +34,13 @@ textarea,input{display:block;padding:16px;resize:none}
 .primary{background:var(--purple);border-radius:13px;height:52px;width:100%;margin-top:20px;color:white;font-size:16px;box-shadow:0 4px 8px #6046ec1a}
 .primary:hover{background:#5531da;color:white}
 b{font-size:22px;font-weight:400}
-form{display:flex;flex-direction:column;height:316px}
+.lan{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;margin:14px 0 0;color:#43415a}
+.lan input{margin:0;padding:0;width:17px;height:17px;accent-color:var(--purple);cursor:pointer}
+.lan small{margin-left:auto}
+.lan+.primary{margin-top:14px}
+.route{display:block;margin:8px auto;color:#55516d;font-weight:600}
+.route.local{color:#167452}
+form{display:flex;flex-direction:column;height:345px}
 label{font-size:16px;margin:10px 0 16px}
 input{width:100%;background:#fbfbfe;border:1px solid #ddddeb;border-radius:13px;text-align:center;font:600 clamp(20px,2vw,27px) monospace;letter-spacing:.1em;height:72px;text-transform:uppercase}
 input::placeholder{color:#a3a2b6}
