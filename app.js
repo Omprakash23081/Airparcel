@@ -175,7 +175,44 @@ function unlockPairing(){
   $('generate').disabled=false
   $('scanSend').disabled=false
 }
+// These references live only in the original tabs. Never store file contents,
+// writers, or an instruction to resend a file in the reconnect ticket.
+const held={}
+function discardHeld(){
+  for(const task of Object.values(held))task.fail(Error('Transfer interrupted. Send the unfinished file again.'))
+}
+function resumeTransfers(link){
+  // The receiver announces its saved batch only after any disk write settles.
+  // Its peer opens a fresh channel for that exact file and waits for the offset.
+  link.first.addEventListener('message',event=>{
+    const task=held.compose
+    if(paired!==link||!task||event.data!=='continue:'+task.id||task.token!==link.ticket.token)return
+    try{task.attach(link,link.pc.createDataChannel('parcel-resume:'+task.id))}
+    catch(err){task.fail(err)}
+  })
+  for(const task of Object.values(held)){
+    if(task.token!==link.ticket.token){task.fail(Error('Pairing changed. Please send again.'));continue}
+    link.active[task.form]=task.fail
+    task.link=link
+    task.retry=setInterval(()=>{
+      if(paired!==link||held[task.form]!==task)return
+      if(task.form==='join'&&task.ready&&link.first.readyState==='open')link.first.send('continue:'+task.id)
+    },400)
+    task.expiry=setTimeout(()=>{
+      if(held[task.form]===task)task.fail(Error('The other tab lost its file or transfer state. Send the unfinished file again.'))
+    },12000)
+  }
+}
+function releaseTask(form,fail){
+  const task=held[form]
+  if(task?.fail!==fail)return
+  clearInterval(task.retry)
+  clearTimeout(task.expiry)
+  if(task.link?.active[form]===fail)delete task.link.active[form]
+  delete held[form]
+}
 function cancelRecovery(){
+  discardHeld()
   if(!recovery)return
   recovery.abort()
   recovery=null
@@ -248,7 +285,7 @@ async function restoreLink(ticket){
           signal.removeEventListener('abort',close)
           recovery=null
           unlockPairing()
-          keepConnection(peer,channel,ticket.lan,ticket)
+          resumeTransfers(keepConnection(peer,channel,ticket.lan,ticket))
           return
         }
       }catch{}
@@ -281,6 +318,11 @@ function keepConnection(pc,first,lan,ticket){
   $('disconnect').onclick=()=>disconnect(link)
   setMode(offline)
   pc.ondatachannel=({channel})=>{
+    const task=held.join
+    if(paired===link && task?.link===link && task.ready && channel.label==='parcel-resume:'+task.id){
+      task.attach(link,channel)
+      return
+    }
     if(paired!==link || channel.label!=='parcel-next' || link.active.join){
       channel.close()
       return
@@ -321,7 +363,10 @@ function disconnect(link,reason='manual'){
   $('disconnect').onclick=null
   link.pc.ondatachannel=null
   link.pc.onconnectionstatechange=null
-  for(const cancel of Object.values(link.active))cancel(Error('Connection interrupted. Send the unfinished file again after pairing.'))
+  for(const cancel of Object.values(link.active)){
+    if(reason==='lost'&&ticket&&cancel.pause?.())continue
+    cancel(Error('Connection interrupted. Send the unfinished file again after pairing.'))
+  }
   link.first.close()
   if(reason==='manual')setTimeout(()=>link.pc.close(),400)
   else link.pc.close()
@@ -450,6 +495,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
     if(active)button('Cancel',reset,'secondary')
   }
   function stop(){
+    releaseTask(form,fail)
     ended=true
     clearInterval(meterTimer)
     clearTimeout(timer)
@@ -457,8 +503,8 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
     controller.abort()
     if(session){
       delete session.active[form]
-      dc?.close()
-      if(dc===session.first)disconnect(session,dc.readyState==='closed'?'lost':'manual')
+      if(dc===session.first)disconnect(session)
+      else dc?.close()
     }else{
       pairing=null
       pc?.close()
@@ -525,8 +571,15 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
   function channel(c){
     dc=c
     c.binaryType='arraybuffer'
-    let index=0,info,offset,chunks,ack=0,started,totalBytes=0,totalTime=0
-    const send=obj=>c.send(JSON.stringify(obj))
+    let index=0,info,offset,chunks,ack=0,started,totalBytes=0,totalTime=0,paused=false
+    const send=obj=>{
+      if(paused||ended)return
+      if(c.readyState!=='open'){
+        if(session && session.first.readyState!=='open')disconnect(session,'lost')
+        return
+      }
+      c.send(JSON.stringify(obj))
+    }
     const nonce=sessionNonce()
     function retain(other){
       if(session || ended || paired)return
@@ -554,7 +607,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
     }
     const offer=()=>{
       const file=items[index]
-      send({name:file.name,size:file.size,message:!!message,last:index===items.length-1,repeat:true,nonce})
+      send({name:file.name,size:file.size,message:!!message,last:index===items.length-1,repeat:true,nonce,fileNo:index})
       screen('Connected','Preparing '+file.name)
     }
     function opened(){
@@ -571,10 +624,10 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
     }
     c.onopen=opened
     if(c.readyState==='open')opened()
-    c.onclose=()=>fail()
-    function begin(file){
-      offset=ack=0
-      screen(items?'Sending':'Receiving',file.name,false)
+    function begin(file,position=null){
+      offset=ack=position??0
+      const title=items?'Sending':'Receiving'
+      screen(position===null?title:title+' · Resumed',file.name,false)
       const meter=add('div','')
       meter.className='meter'
       const percent=add('strong','')
@@ -585,8 +638,8 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
       const amount=add('small','')
       meter.append(percent,speed,bar,amount)
       button('Cancel',reset,'secondary')
-      started=performance.now()
-      const samples=[[started,0]]
+      if(position===null)started=performance.now()
+      const samples=[[performance.now(),offset]]
       function refresh(){
         const now=performance.now()
         const count=items?ack:offset
@@ -617,51 +670,54 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
     const readBatch=2*MiB
     let pumping=false
     const windowBytes=8*MiB
-    c.bufferedAmountLowThreshold=MiB
-    function waitForDrain(){
+    function waitForDrain(pipe){
       return new Promise((resolve,reject)=>{
         function cleanup(){
-          c.removeEventListener('bufferedamountlow',resume)
-          c.removeEventListener('close',closed)
+          pipe.removeEventListener('bufferedamountlow',resume)
+          pipe.removeEventListener('close',closed)
           controller.signal.removeEventListener('abort',closed)
         }
         function resume(){cleanup();resolve()}
         function closed(){cleanup();reject(Error('Transfer stopped.'))}
-        c.addEventListener('bufferedamountlow',resume)
-        c.addEventListener('close',closed)
+        pipe.addEventListener('bufferedamountlow',resume)
+        pipe.addEventListener('close',closed)
         controller.signal.addEventListener('abort',closed)
       })
     }
     async function pump(){
       // Keep one reader active. ACKs can advance the window while it waits
       // for disk or channel capacity, without queuing duplicate reads.
-      if(pumping || ended)return
+      if(pumping || ended || paused)return
+      const pipe=c
+      const stale=()=>ended||paused||c!==pipe||pipe.readyState!=='open'
       pumping=true
       try{
         const file=items[index]
         const packet=Math.min(localRoute?256*1024:65536,pc.sctp?.maxMessageSize||16384)
         // Overlap one local disk read with channel drain, within the ACK window.
         let pending
-        while(!ended && offset<file.size){
+        while(!stale() && offset<file.size){
           const end=Math.min(file.size,offset+readBatch)
           if(end>ack+windowBytes)return
           const batch=await (pending||file.slice(offset,end).arrayBuffer())
-          if(ended)return
+          if(stale())return
           if(!batch||batch.byteLength!==end-offset)throw Error('The selected file could not be read.')
           const next=Math.min(file.size,end+readBatch)
           pending=localRoute && end<next && next<=ack+windowBytes
             ? file.slice(end,next).arrayBuffer().catch(()=>null) : null
           for(let i=0;i<batch.byteLength;i+=packet){
-            if(ended)return
-            if(c.bufferedAmount>=2*MiB)await waitForDrain()
-            if(ended)return
+            if(stale())return
+            if(c.bufferedAmount>=2*MiB)await waitForDrain(pipe)
+            if(stale())return
             const chunk=new Uint8Array(batch,i,Math.min(packet,batch.byteLength-i))
             c.send(chunk)
             offset+=chunk.byteLength
           }
         }
-        if(!ended)send({end:true})
-      }finally{pumping=false}
+        if(!stale())send({end:true})
+      }catch(err){
+        if(!stale())throw err
+      }finally{if(c===pipe)pumping=false}
     }
     async function accept(stream=false){
       if(state!=='pending')return
@@ -699,7 +755,11 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
       }
       const m=JSON.parse(data)
       if(items){
-        if(state==='ready'&&m.ready){
+        if(state==='resuming'&&Number.isSafeInteger(m.resumeAt)&&m.resumeAt>=ack&&m.resumeAt<=offset){
+          state='sending'
+          begin(items[index],m.resumeAt)
+          pump().catch(fail)
+        }else if(state==='ready'&&m.ready){
           if(m.repeat===true)retain(m.nonce)
           state='sending'
           begin(items[index])
@@ -731,6 +791,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
           button('Save file',()=>accept(true))
         }else await accept()
       }else if(state==='data'&&m.end&&offset===info.size){
+        state='saving'
         const buffered=!writer
         if(writer){await writer.close();writer=null}
         finishFile(info.size)
@@ -767,7 +828,63 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
       }else throw Error('Incomplete or invalid transfer.')
     }
     let queue=Promise.resolve()
-    c.onmessage=e=>{queue=queue.then(()=>handle(e.data)).catch(fail)}
+    function wire(pipe){
+      pipe.binaryType='arraybuffer'
+      pipe.bufferedAmountLowThreshold=MiB
+      pipe.onmessage=e=>{
+        queue=queue.then(()=>{
+          if(!paused && c===pipe)return handle(e.data)
+        }).catch(fail)
+      }
+      pipe.onclose=()=>{
+        if(ended||paused||pipe!==c)return
+        if(session && (pipe===session.first||session.first.readyState!=='open'||['closed','failed','disconnected'].includes(pc.connectionState))){
+          disconnect(session,'lost')
+        }else{
+          // A secondary channel may close just before the control channel.
+          setTimeout(()=>{if(!ended&&!paused&&pipe===c)fail()},250)
+        }
+      }
+    }
+    fail.pause=()=>{
+      if(ended||!session?.ticket||!['sending','data','resuming'].includes(state))return false
+      const id=items?nonce+'-'+index:info.nonce+'-'+info.fileNo
+      if(!/^[a-f0-9]{32}-[0-9]+$/.test(id))return false
+      releaseTask(form,fail)
+      paused=true
+      pumping=false
+      clearInterval(meterTimer)
+      clearTimeout(timer)
+      c.onmessage=c.onclose=c.onopen=null
+      const saved=items?ack:offset
+      screen('Transfer paused',bytes(saved)+' confirmed · Waiting to reconnect…',false)
+      const task=held[form]={id,form,token:session.ticket.token,fail,attach,ready:false}
+      queue.then(()=>{task.ready=true})
+      return true
+    }
+    function attach(link,pipe){
+      if(held[form]?.fail!==fail||ended||!paused){pipe.close();return}
+      releaseTask(form,fail)
+      session=link
+      session.active[form]=fail
+      pc=link.pc
+      dc=c=pipe
+      paused=false
+      if(items)state='resuming'
+      wire(pipe)
+      updateRoute()
+      if(!items){
+        const ready=()=>{
+          if(ended||paused||c!==pipe)return
+          pipe.onopen=null
+          begin(info,offset)
+          send({resumeAt:offset})
+        }
+        pipe.onopen=ready
+        if(pipe.readyState==='open')ready()
+      }
+    }
+    wire(c)
   }
   function newPeer(){
     const peer=new RTCPeerConnection({iceServers:lan?[]:[{urls:'stun:stun.l.google.com:19302'}]})

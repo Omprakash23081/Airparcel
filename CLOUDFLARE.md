@@ -24,6 +24,6 @@ For the optional legacy launcher on a trusted LAN, run Start-LAN.cmd on Windows 
 
 ## Reconnection
 
-A pair exchanges random nonces over WebRTC. Same-tab reloads and failed connections may use the combined temporary session token for up to 90 seconds after a loss. The /resume endpoint matches offers and answers in memory for up to 18 seconds. Both devices must reach the pairing service. LAN-only connections continue to use host-only candidates. Explicit Disconnect clears the tab ticket. Reconnection restores the link only. Interrupted files must be resent.
+A pair exchanges random nonces over WebRTC. Same-tab reloads and failed connections may use the combined temporary session token for up to 90 seconds after a loss. The /resume endpoint matches offers and answers in memory for up to 18 seconds. Both devices must reach the pairing service. LAN-only connections continue to use host-only candidates. Explicit Disconnect clears the tab ticket. When both original tabs stay open, interrupted file data resumes over a fresh ordered channel for the same session, batch and file number. The receiver retains its chunks or open writer, waits for pending writes and reports the next byte. File data stays in the browsers. Reloading a tab loses that file state. A failed retry or explicit disconnect releases pending transfers.
 
-Run python test_reconnect.py with AIRPARCEL_URL set to the site origin to test same-tab reloads, link loss, bidirectional messaging and explicit disconnect.
+Run python test_reconnect.py with AIRPARCEL_URL set to the site origin to test same-tab reloads, link loss, bidirectional messaging and explicit disconnect. Run python test_resume.py to interrupt a download twice and a disk transfer once and verify both files.
