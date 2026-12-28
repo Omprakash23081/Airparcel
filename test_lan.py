@@ -16,6 +16,7 @@ with sync_playwright() as p:
     assert s.inner_text('#sending h3')=='Local network code'
     requests=[]
     r.on('request',lambda req: requests.append(req) if req.method=='POST' else None)
+    r.click('#receiveTab')
     with r.expect_download(timeout=60000) as d:
         r.fill('#code',code)
     assert d.value.path().read_bytes()==payload

@@ -8,6 +8,18 @@ function bytes(n){
 $('help').onclick=()=>document.querySelector('dialog').showModal()
 $('close').onclick=()=>document.querySelector('dialog').close()
 let files=[], textMode=false
+function selectDirection(receive){
+  $('sendTab').setAttribute('aria-pressed',!receive)
+  $('receiveTab').setAttribute('aria-pressed',receive)
+  $('panels').dataset.direction=receive?'receive':'send'
+  $('direction').classList.toggle('receive',receive)
+}
+if($('direction')){
+  $('sendTab').onclick=()=>selectDirection(false)
+  $('receiveTab').onclick=()=>selectDirection(true)
+  selectDirection(false)
+  $('direction').hidden=false
+}
 function selectText(on){
   textMode=on
   $('files').setAttribute('aria-pressed',!on)
@@ -71,6 +83,7 @@ const localSite=privateHost(location.hostname)||location.hostname==='localhost'
 if(localSite)document.querySelector('.tip').lastChild.textContent='Offline pairing is active. Open this same local address on both devices and keep both tabs open.'
 setupOffline()
 async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,showOffer=!!items){
+  if($('direction'))selectDirection(!items)
   if(qrOnly)lan=true
   const panel=$(items?'sending':'receiving'), form=items?'compose':'join'
   const controller=new AbortController()

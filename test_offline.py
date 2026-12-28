@@ -19,6 +19,7 @@ with sync_playwright() as p:
         page.context.set_offline(True)
         page.on('request',lambda req: posts.append(req.url) if req.method=='POST' else None)
         page.reload()
+        if page==r: page.click('#receiveTab')
         page.locator('#network').wait_for()
         assert not page.is_visible('#code')
     print('Offline reload passed')

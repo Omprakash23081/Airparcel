@@ -21,8 +21,12 @@
 </svg>
 <header><div class="brand"><svg><use href="#plane"/></svg>Airparcel</div><button id="help"><svg><use href="#info"/></svg>How it works</button></header>
 <main><h1>Share files <span>instantly.</span></h1><p class="lead">Send files and text directly between devices with a QR code or 4 digits.</p>
-<div class="cards">
-<section><h2><svg><use href="#up"/></svg>Send</h2>
+<div id="direction" role="group" aria-label="Transfer direction" hidden>
+<button id="sendTab" aria-pressed="true" aria-controls="sendPanel"><svg aria-hidden="true"><use href="#up"/></svg>Send</button>
+<button id="receiveTab" aria-pressed="false" aria-controls="receivePanel"><svg aria-hidden="true"><use href="#down"/></svg>Receive</button>
+</div>
+<div class="cards" id="panels">
+<section id="sendPanel" aria-label="Send"><h2><svg><use href="#up"/></svg>Send</h2>
 <div id="compose">
 <div class="switch"><button id="files" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 6q0-2 2-2h5l3 3h6q2 0 2 2v9q0 2-2 2H5q-2 0-2-2Z"/></svg>Files</button><button id="textTab" aria-pressed="false"><svg><use href="#text"/></svg>Text</button></div>
 <input type="file" hidden id="picker" multiple>
@@ -37,7 +41,7 @@
 <textarea id="note" hidden placeholder="Type or paste your text here…" aria-label="Text to share"></textarea>
 <button class="primary" id="generate">Get share code <b>→</b></button><button id="scanSend" class="scan-link" hidden>Scan to send</button></div>
 <div id="sending" hidden></div></section>
-<section><h2><svg><use href="#down"/></svg>Receive</h2>
+<section id="receivePanel" aria-label="Receive"><h2><svg><use href="#down"/></svg>Receive</h2>
 <form id="join"><div id="onlineFields"><label for="code">Enter the 4-digit code from the sender</label><input id="code" placeholder="0000" inputmode="numeric" pattern="[0-9]{4}" autocomplete="off" spellcheck="false" required>
 <button class="primary">Receive <svg><use href="#down"/></svg></button></div>
 <p id="network" hidden>Offline · Keep Wi-Fi on. Join the same router or laptop hotspot, even if your phone says “No internet”.</p><button type="button" id="scan" class="scan-link">Scan offline QR</button><button type="button" class="scan-link" hidden id="showReceive">Show QR to receive</button>

@@ -62,7 +62,21 @@ progress::-webkit-progress-value{background:var(--purple);border-radius:8px}
 progress::-moz-progress-bar{background:var(--purple);border-radius:8px}
 .summary{font-size:14px;font-weight:600;color:var(--purple);margin:20px 0}
 .secondary{margin:20px auto;color:var(--gray)}
+#direction{display:none}
 @media(max-width:740px){
+#direction{display:flex;position:relative;isolation:isolate;padding:4px;margin:0 auto 14px;background:#eae7fa;border:1px solid #e3def6;border-radius:17px}
+#direction:before{content:"";position:absolute;z-index:-1;inset:4px auto 4px 4px;width:calc(50% - 4px);border-radius:13px;background:var(--purple);box-shadow:0 3px 8px #5138bb33;transition:transform .2s ease}
+#direction.receive:before{transform:translateX(100%)}
+#direction button{width:50%;height:46px;border-radius:13px;color:#55516d;font-size:16px;transition:color .15s}
+#direction button[aria-pressed=true]{color:white}
+#direction button:focus-visible{outline:2px solid #28126f;outline-offset:2px}
+#panels[data-direction] section>h2,#panels[data-direction=send] #receivePanel,#panels[data-direction=receive] #sendPanel{display:none}
+#panels[data-direction] section{padding:18px;border-radius:20px}
+#panels[data-direction] .switch button{height:40px}
+#panels[data-direction] #join{min-height:312px}
+#panels[data-direction] #code{font-size:26px}
+#panels[data-direction] .scan-link{min-height:40px;margin:6px auto}
+@media(prefers-reduced-motion:reduce){#direction:before,#direction button{transition:none}}
 .cards{grid-template-columns:1fr}
 main{max-width:460px;margin-top:8px}
 section{padding:22px}

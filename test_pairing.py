@@ -20,6 +20,7 @@ with sync_playwright() as p:
             page.get_by_text('Ready for offline use',exact=True).wait_for()
             page.context.set_offline(True)
             page.reload()
+            if page==phone: page.click('#receiveTab')
             page.locator('#network').wait_for()
     if not os.getenv('SOUND_URL'):
         server.terminate()
@@ -53,6 +54,7 @@ with sync_playwright() as p:
                 this.onended()
             }
         }""")
+        if reverse: phone.click('#sendTab')
         sender,receiver=(phone,laptop) if reverse else (laptop,phone)
         payload=bytes(range(251))*4096
         try:
