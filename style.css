@@ -2,7 +2,7 @@
 :root{font-family:Inter,"Segoe UI",Arial,sans-serif;color:#191831;--purple:#6843ed;--gray:#69697f}
 body{margin:0;background:radial-gradient(ellipse at 50% 45%,#ede9ff,transparent 68%),#f8f8fe;min-height:100vh}
 header,.brand,button,h2,footer,footer span,.tip{display:flex;align-items:center}
-header{justify-content:space-between;max-width:1200px;margin:auto;padding:28px 5%}
+header{justify-content:space-between;width:100%;padding:18px clamp(24px,3.4vw,72px)}
 .brand{font-size:25px;font-weight:750;letter-spacing:-1px;gap:9px}
 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .brand svg{width:36px;height:36px;stroke:none}
@@ -10,12 +10,12 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 button,input,textarea{font:inherit;color:inherit}
 button{background:none;border:0;cursor:pointer;justify-content:center;gap:8px;font-size:15px;font-weight:600;padding:0}
 button:hover{color:var(--purple)}
-#help{font-size:14px;color:#51516a}
-main{width:min(924px,92%);margin:clamp(30px,7vh,92px) auto 0;text-align:center;padding-bottom:38px}
+#help{min-height:36px;font-size:15px;color:#51516a}
+main{width:min(924px,92%);margin:clamp(8px,1.5vh,20px) auto 0;text-align:center;padding-bottom:38px}
 h1{margin:0;letter-spacing:-.055em;font-size:clamp(36px,4.6vw,62px);line-height:1.12}
 h1 span,#choose span{color:var(--purple)}
 .lead,p,label,small,.tip,footer{color:var(--gray);line-height:1.5}
-.lead{font-size:18px;margin:16px 0 42px}
+.lead{font-size:18px;margin:10px 0 28px}
 .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;text-align:left}
 section,dialog{background:white;padding:32px;border:1px solid #e6e4f1;border-radius:24px;box-shadow:0 12px 32px #33226b0a,0 2px 5px #33226b05;min-width:0}
 h2{gap:12px;font-size:25px;letter-spacing:-.8px;margin:0 0 24px}
@@ -62,12 +62,40 @@ progress::-moz-progress-bar{background:var(--purple);border-radius:8px}
 .secondary{margin:20px auto;color:var(--gray)}
 @media(max-width:740px){
 .cards{grid-template-columns:1fr}
-main{max-width:460px;margin-top:22px}
+main{max-width:460px;margin-top:8px}
 section{padding:22px}
-.lead{font-size:16px;margin-bottom:28px}
+.lead{font-size:16px;margin-bottom:20px}
 footer{flex-wrap:wrap;gap:12px;font-size:12px}
 footer i{display:none}
 form{height:280px}
-header{padding:20px 5%}
+header{padding:14px 4%}
 .brand{font-size:21px}
+#help{font-size:13px;gap:5px}
+}
+
+a{color:#5735cf;text-underline-offset:3px}
+a.brand{color:inherit;text-decoration:none}
+.guides{display:flex;justify-content:center;gap:16px 32px;flex-wrap:wrap;margin:48px 0 30px;font-size:15px}
+.faq,.guide article{text-align:left;max-width:740px;margin:auto}
+.faq{border-top:1px solid #ddddea;padding-top:30px}
+.faq h2{margin-bottom:10px;font-size:22px}
+details{padding:16px 0;border-bottom:1px solid #ddddea}
+summary{cursor:pointer;font-weight:600}
+details p{margin-bottom:0}
+.guide{margin-top:24px}
+.guide article{background:white;border:1px solid #e6e4f1;border-radius:22px;padding:clamp(20px,5vw,52px)}
+.guide h1{font-size:clamp(32px,5vw,46px)}
+.guide h2{margin:30px 0 8px;font-size:23px}
+.guide p,.guide li{line-height:1.65;color:#51516a}
+.guide li{margin:12px 0}
+.guide ol{padding-left:22px}
+.guide .primary{display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:600}
+
+@media(min-width:741px) and (max-height:760px){
+header{padding-block:14px}
+h1{font-size:clamp(42px,4vw,54px)}
+.lead{margin:8px 0 22px}
+section{padding-block:24px}
+h2{margin-bottom:18px}
+footer{margin-top:22px}
 }

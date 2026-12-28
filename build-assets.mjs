@@ -1,6 +1,6 @@
 import { mkdirSync, copyFileSync, writeFileSync } from 'node:fs'
 mkdirSync('.cf-public',{recursive:true})
-for (const file of ['index.html','app.js','style.css','qr.js','QR-LICENSE.txt']) {
+for (const file of ['index.html','app.js','style.css','qr.js','QR-LICENSE.txt','icon.svg','robots.txt','sitemap.xml','phone-to-computer.html','send-large-videos.html']) {
   copyFileSync(file,'.cf-public/'+file)
 }
 writeFileSync('.cf-public/_headers',`/*

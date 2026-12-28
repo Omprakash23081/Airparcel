@@ -180,14 +180,42 @@ async function transfer(items,id,message){
       const avg=bytes(totalBytes*1000/totalTime)
       add('p','100% · '+bytes(totalBytes)+(items?' sent':' received')+' · '+avg+'/s average').className='summary'
     }
+    // Read in batches, but respect the negotiated WebRTC message size.
+    const MiB=1024*1024
+    const writeBatch=MiB/2
+    const windowBytes=8*MiB
+    c.bufferedAmountLowThreshold=MiB
+    function waitForDrain(){
+      return new Promise((resolve,reject)=>{
+        function cleanup(){
+          c.removeEventListener('bufferedamountlow',resume)
+          c.removeEventListener('close',closed)
+          controller.signal.removeEventListener('abort',closed)
+        }
+        function resume(){cleanup();resolve()}
+        function closed(){cleanup();reject(Error('Transfer stopped.'))}
+        c.addEventListener('bufferedamountlow',resume)
+        c.addEventListener('close',closed)
+        controller.signal.addEventListener('abort',closed)
+      })
+    }
     async function pump(){
       const file=items[index]
-      while(offset<file.size&&offset-ack<1048576){
-        const chunk=await file.slice(offset,offset+16384).arrayBuffer()
-        c.send(chunk)
-        offset+=chunk.byteLength
+      const packet=Math.min(65536,pc.sctp?.maxMessageSize||16384)
+      // Limit both the local queue and data waiting for receiver acknowledgments.
+      const end=Math.min(file.size,ack+windowBytes)
+      while(offset<end&&!ended){
+        const batch=await file.slice(offset,Math.min(end,offset+MiB)).arrayBuffer()
+        if(!batch.byteLength)throw Error('The selected file could not be read.')
+        for(let i=0;i<batch.byteLength;i+=packet){
+          if(ended)return
+          if(c.bufferedAmount>=2*MiB)await waitForDrain()
+          const chunk=new Uint8Array(batch,i,Math.min(packet,batch.byteLength-i))
+          c.send(chunk)
+          offset+=chunk.byteLength
+        }
       }
-      if(offset===file.size)send({end:true})
+      if(!ended&&offset===file.size)send({end:true})
     }
     async function accept(stream=false){
       if(state!=='pending')return
@@ -210,10 +238,16 @@ async function transfer(items,id,message){
       if(ended)return
       if(typeof data!=='string'){
         if(items||state!=='data'||offset+data.byteLength>info.size)throw Error('Unexpected file data.')
-        if(writer)await writer.write(data)
-        else chunks.push(data)
+        chunks.push(data)
         offset+=data.byteLength
-        if(offset-ack>=262144&&offset<info.size){ack=offset;send({ack})}
+        if(offset-ack>=writeBatch || offset===info.size){
+          if(writer){
+            await writer.write(new Blob(chunks))
+            chunks=[]
+          }
+          ack=offset
+          if(ack<info.size)send({ack})
+        }
         return
       }
       const m=JSON.parse(data)
