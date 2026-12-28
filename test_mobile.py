@@ -5,12 +5,14 @@ with sync_playwright() as p:
     browser=p.chromium.launch()
     page=browser.new_page(viewport={'width':375,'height':812},has_touch=True,is_mobile=True)
     page.set_default_timeout(12000)
+    if url.startswith('http://127.'):
+        page.add_init_script("Object.defineProperty(navigator,'onLine',{get:()=>true})")
     page.goto(url,timeout=60000)
     for width in [320,390,740,375]:
         page.set_viewport_size({'width':width,'height':812})
         for direction in ['receive','send']:
             page.tap('#'+direction+'Tab')
-            page.wait_for_timeout(250)
+            page.wait_for_timeout(300)
             assert page.is_visible('#'+direction+'Panel')
             assert page.locator('.cards section:visible').count()==1
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
@@ -21,11 +23,24 @@ with sync_playwright() as p:
         rect=page.locator(selector).bounding_box()
         x=rect['x']+rect['width']/2-dx/2
         y=rect['y']+rect['height']/2
+        original=page.locator('#sendPanel').bounding_box()['x']
         for i in range(7):
             page.wait_for_timeout(35)
             touch.send('Input.dispatchTouchEvent',dict(type='touchStart' if i==0 else 'touchMove',
                        touchPoints=[dict(x=x+dx*i/6,y=y+dy*i/6)]))
+            if i==4 and selector in ['#direction','#drop'] and abs(dy)<20:
+                page.wait_for_timeout(50)
+                left=page.locator('#sendPanel').bounding_box()
+                right=page.locator('#receivePanel').bounding_box()
+                assert abs(left['x']-original-dx*i/6)<4
+                assert abs(right['x']-left['x']-left['width']-18)<2
+                assert page.is_visible('#receivePanel')
+                if dx==-130 and os.getenv('MOBILE_PREVIEW'):page.screenshot(path='drag-preview.png')
         touch.send('Input.dispatchTouchEvent',dict(type='touchEnd',touchPoints=[]))
+        page.wait_for_timeout(300)
+        active=page.locator('.cards section:visible')
+        assert active.count()==1
+        assert abs(active.bounding_box()['x']-page.locator('#panels').bounding_box()['x'])<1
     dialogs=[]
     page.on('filechooser',lambda chooser:dialogs.append(chooser))
     swipe('#drop',-130,10)

@@ -165,59 +165,109 @@ function listenForReply(secret,token,signal,onAnswer,status){
     if(reply)onAnswer(reply)
     else status('Sound was unclear. Retry closer or scan the reply QR.',false)
   }
+  function unavailable(message){
+    if(finished)return
+    stop()
+    status(message,false)
+  }
   async function start(){
+    if(!isSecureContext || !navigator.mediaDevices?.getUserMedia){
+      return unavailable('Open https://studysharp.in in your browser to use the microphone, or scan the reply QR.')
+    }
     try{
+      // Request the input directly from the tap, before loading any audio module.
+      stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false})
+    }catch(error){
+      const reasons={
+        NotAllowedError:'Mic access blocked. Allow Microphone in this site’s settings and your device settings, then try again.',
+        NotSupportedError:'Mic input is unavailable in this browser. Open the site in Chrome or Edge, or scan the reply QR.',
+        SecurityError:'This browser blocks microphone access. Open Airparcel directly in a normal browser tab.',
+        NotFoundError:'No microphone detected. Connect a mic or scan the reply QR.',
+        NotReadableError:'Microphone could not start. Close other apps using it and try again.',
+        AbortError:'Microphone access was interrupted. Tap Listen for sound again.'
+      }
+      return unavailable(reasons[error.name]||'Mic unavailable. Check your input device or scan the reply QR.')
+    }
+    if(finished){stream.getTracks().forEach(track=>track.stop());return}
+    try{
+      const track=stream.getTracks()[0]
+      track?.addEventListener?.('ended',()=>unavailable('Microphone disconnected. Reconnect it and try again.'),{once:true})
       context=new AudioContext()
       await context.resume()
       if(finished)return
-      await context.audioWorklet.addModule('/pair-input.js')
-      if(finished)return
-      stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false})
-      if(finished){stream.getTracks().forEach(track=>track.stop());return}
-      node=new AudioWorkletNode(context,'pair-input')
       const feed=PairSound.receiver(context.sampleRate,received,()=>status('Hearing the reply… Keep the phone close.',true))
-      node.port.onmessage=e=>{if(!finished)feed(e.data)}
+      try{
+        await context.audioWorklet.addModule('/pair-input.js')
+        if(finished)return
+        node=new AudioWorkletNode(context,'pair-input')
+        node.port.onmessage=e=>{if(!finished)feed(e.data)}
+        node.onprocessorerror=()=>unavailable('Sound reader stopped. Try again or scan the reply QR.')
+      }catch{
+        if(finished)return
+        // Some browsers cannot load a worklet from the offline cache.
+        node=context.createScriptProcessor(2048,1,1)
+        node.onaudioprocess=e=>{if(!finished)feed(e.inputBuffer.getChannelData(0))}
+      }
       context.createMediaStreamSource(stream).connect(node)
       node.connect(context.destination)
       status('Listening · Tap Play pairing sound on the phone now.',true)
     }catch{
-      if(finished)return
-      stop()
-      status('Mic unavailable. Allow microphone access or scan the reply QR.',false)
+      unavailable('Mic allowed, but the sound reader could not start. Refresh online or scan the reply QR.')
     }
   }
   start()
-  return stop
+  return finished?null:stop
 }
 async function playReply(data,secret,signal,button,status){
-  let context
-  const close=()=>context?.close().catch(()=>{})
-  button.disabled=true
-  signal.addEventListener('abort',close,{once:true})
+  let context,source,finish
+  const replay=button.onclick
+  function stop(){
+    if(source){
+      source.onended=null
+      source.disconnect()
+      source.stop()
+      source=null
+    }
+    context?.close().catch(()=>{})
+    context=null
+    finish?.()
+  }
+  let cancelled=false
+  button.textContent='Stop sound'
+  button.onclick=()=>{
+    cancelled=true
+    stop()
+    status.textContent='Sound stopped. Replay from the start when the other device is listening.'
+  }
+  signal.addEventListener('abort',stop,{once:true})
   try{
     context=new AudioContext()
     await context.resume()
+    if(cancelled||signal.aborted)return
     const bytes=await sealReply(data,secret)
-    if(signal.aborted)return
+    if(cancelled||signal.aborted)return
     const pcm=PairSound.render(bytes,context.sampleRate)
     const buffer=context.createBuffer(1,pcm.length,context.sampleRate)
     buffer.copyToChannel(pcm,0)
-    const source=context.createBufferSource()
+    source=context.createBufferSource()
     source.buffer=buffer
     source.connect(context.destination)
     status.textContent='Playing for '+Math.ceil(buffer.duration)+' seconds. Keep the speaker near the microphone.'
     await new Promise(resolve=>{
+      finish=resolve
       source.onended=resolve
-      signal.addEventListener('abort',resolve,{once:true})
       source.start()
     })
-    status.textContent='Waiting for connection… If needed, listen again and replay or use this reply QR.'
-    button.textContent='Replay pairing sound'
+    if(!cancelled&&!signal.aborted)status.textContent='Waiting for connection… If needed, listen again and replay or use this reply QR.'
   }catch{
-    status.textContent='Sound unavailable. Scan the reply QR on the other device.'
+    if(!cancelled&&!signal.aborted)status.textContent='Sound unavailable. Scan the reply QR on the other device.'
   }finally{
-    signal.removeEventListener('abort',close)
-    close()
-    button.disabled=false
+    signal.removeEventListener('abort',stop)
+    if(!cancelled&&!signal.aborted){
+      source?.disconnect()
+      context?.close().catch(()=>{})
+    }
+    button.onclick=replay
+    button.textContent='Replay pairing sound'
   }
 }

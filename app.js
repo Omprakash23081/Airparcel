@@ -21,34 +21,64 @@ if($('direction')){
   $('direction').hidden=false
   const mobile=matchMedia('(max-width:740px)')
   const main=document.querySelector('main')
+  const panels=$('panels'),direction=$('direction')
   let start
-  main.addEventListener('touchstart',event=>{
+  function settle(){
     start=null
+    panels.classList.remove('dragging')
+    direction.classList.remove('dragging')
+    panels.style.removeProperty('--drag')
+    direction.style.removeProperty('--progress')
+  }
+  mobile.addEventListener('change',settle)
+  main.addEventListener('touchstart',event=>{
+    if(start)settle()
     if(!mobile.matches || event.touches.length!==1 ||
       !event.target.closest('#panels,#direction') ||
       event.target.closest('input,textarea,a,video,[contenteditable]') ||
       window.getSelection()?.isCollapsed===false)return
     const touch=event.touches[0]
     if(touch.clientX<24 || touch.clientX>innerWidth-24)return
-    start={x:touch.clientX,y:touch.clientY,id:touch.identifier,time:event.timeStamp}
+    start={x:touch.clientX,y:touch.clientY,id:touch.identifier,
+      width:panels.clientWidth+18,receive:panels.dataset.direction==='receive',
+      lastX:touch.clientX,lastTime:event.timeStamp,velocity:0}
   },{passive:true})
   main.addEventListener('touchmove',event=>{
     if(!start)return
     const touch=event.touches[0]
-    const dy=Math.abs(touch.clientY-start.y)
-    if(event.touches.length!==1 || (dy>12 && dy>Math.abs(touch.clientX-start.x)))start=null
-  },{passive:true})
-  main.addEventListener('touchcancel',()=>{start=null},{passive:true})
+    if(event.touches.length!==1 || touch.identifier!==start.id)return settle()
+    const dx=touch.clientX-start.x,dy=touch.clientY-start.y
+    if(!start.dragging){
+      if(Math.max(Math.abs(dx),Math.abs(dy))<9)return
+      if(Math.abs(dx)<1.35*Math.abs(dy)||!event.cancelable)return settle()
+      start.dragging=true
+      panels.classList.add('dragging')
+      direction.classList.add('dragging')
+    }
+    if(event.cancelable)event.preventDefault()
+    const elapsed=event.timeStamp-start.lastTime
+    if(elapsed>0){
+      start.velocity=(touch.clientX-start.lastX)/elapsed
+      start.lastTime=event.timeStamp
+      start.lastX=touch.clientX
+    }
+    const distance=Math.max(0,Math.min(start.width,start.receive?dx:-dx))
+    const progress=start.receive?1-distance/start.width:distance/start.width
+    panels.style.setProperty('--drag',(start.receive?distance:-distance)+'px')
+    direction.style.setProperty('--progress',progress*100+'%')
+  },{passive:false})
+  main.addEventListener('touchcancel',settle,{passive:true})
   main.addEventListener('touchend',event=>{
     const from=start
-    start=null
-    if(!from || !mobile.matches || event.touches.length || event.timeStamp-from.time>800)return
-    const touch=event.changedTouches[0]
-    const dx=touch.clientX-from.x,dy=touch.clientY-from.y
-    if(touch.identifier!==from.id || Math.abs(dx)<Math.max(48,Math.abs(dy)*1.6))return
-    // A swipe across a button must not also trigger its tap action.
+    if(!from)return
+    if(!from.dragging || event.touches.length || !mobile.matches)return settle()
     if(event.cancelable)event.preventDefault()
-    selectDirection(dx<0)
+    const sign=from.receive?1:-1
+    const distance=sign*(event.changedTouches[0].clientX-from.x)
+    const flick=event.timeStamp-from.lastTime<100 && sign*from.velocity>.55
+    const change=distance>from.width*.27 || (distance>=45 && flick)
+    settle()
+    if(change)selectDirection(!from.receive)
   },{passive:false})
 }
 function selectText(on){
@@ -118,7 +148,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
   if(qrOnly)lan=true
   const panel=$(items?'sending':'receiving'), form=items?'compose':'join'
   const controller=new AbortController()
-  let pc,dc,timer,meterTimer,ended=false,writer
+  let pc,dc,timer,meterTimer,ended=false,writer,playback
   const route=document.createElement('small')
   route.className='route'
   const localError='Local connection failed. Use the same Wi-Fi, allow local network access and avoid guest networks.'
@@ -206,6 +236,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
     ended=true
     clearInterval(meterTimer)
     clearTimeout(timer)
+    playback?.abort()
     controller.abort()
     pc?.close()
     writer?.abort().catch(()=>{})
@@ -277,6 +308,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
       screen('Connected','Preparing '+file.name)
     }
     c.onopen=()=>{
+      playback?.abort()
       clearTimeout(timer)
       route.textContent=lan?'Local network only':'Direct WebRTC'
       updateRoute()
@@ -577,7 +609,8 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
         screen('Send the pairing reply','',false)
         if(offer.secret){
           const hint=add('p','Tap Listen for sound on the laptop first. Hold this speaker close to its mic at moderate volume.')
-          const play=button('Play pairing sound',()=>playReply(data,offer.secret,controller.signal,play,hint))
+          playback=new AbortController()
+          const play=button('Play pairing sound',()=>playReply(data,offer.secret,playback.signal,play,hint))
         }
         add('p','Backup · On the other device, tap Scan reply QR and scan this code.')
         drawQR(add('canvas',''),data)

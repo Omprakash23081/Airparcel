@@ -35,8 +35,16 @@ with sync_playwright() as p:
             page.context.set_offline(False)
             page.wait_for_timeout(350)
             page.locator('#network').wait_for()
-        laptop.evaluate("""()=>{
+        laptop.evaluate("""fallback=>{
+            window.events=[]
+            const load=AudioWorklet.prototype.addModule
+            AudioWorklet.prototype.addModule=function(...args){
+                events.push('module')
+                if(fallback)throw Error('Offline worklet unavailable')
+                return load.apply(this,args)
+            }
             navigator.mediaDevices.getUserMedia=async ({audio})=>{
+                events.push('mic')
                 if(!audio)throw Error('No camera')
                 return {getTracks:()=>[{stop:()=>window.stopped=true}]}
             }
@@ -44,7 +52,7 @@ with sync_playwright() as p:
                 window.mic=this.createBufferSource()
                 return mic
             }
-        }""")
+        }""",bool(reverse))
         phone.evaluate("""()=>{
             navigator.mediaDevices.getUserMedia=async()=>{throw Error('Simulated camera')}
             AudioBufferSourceNode.prototype.start=function(){
@@ -65,6 +73,7 @@ with sync_playwright() as p:
             phone.set_input_files('section input[accept="image/*"]',dict(name='scan.png',mimeType='image/png',buffer=pixels))
             laptop.get_by_role('button',name='Listen for sound').click()
             laptop.get_by_text('Listening ·',exact=False).wait_for()
+            assert laptop.evaluate('window.events')==['mic','module']
             phone.get_by_role('button',name='Play pairing sound').click()
             phone.get_by_role('button',name='Replay pairing sound').wait_for()
             samples=phone.evaluate('window.samples')

@@ -70,8 +70,16 @@ progress::-moz-progress-bar{background:var(--purple);border-radius:8px}
 #direction button{width:50%;height:46px;border-radius:13px;color:#55516d;font-size:16px;transition:color .15s}
 #direction button[aria-pressed=true]{color:white}
 #direction button:focus-visible{outline:2px solid #28126f;outline-offset:2px}
-#panels[data-direction] section>h2,#panels[data-direction=send] #receivePanel,#panels[data-direction=receive] #sendPanel{display:none}
-#panels[data-direction] section{padding:18px;border-radius:20px}
+#panels[data-direction] section>h2{display:none}
+#panels[data-direction]{position:relative;overflow-x:clip;overflow-y:visible;overflow-clip-margin:12px;--offset:0px}
+#panels[data-direction=receive]{--offset:calc(-100% - 18px)}
+#panels[data-direction] section{padding:18px;border-radius:20px;transform:translate3d(calc(var(--offset) + var(--drag,0px)),0,0);transition:transform .22s cubic-bezier(.2,.75,.25,1)}
+#panels[data-direction] #receivePanel{transform:translate3d(calc(100% + 18px + var(--offset) + var(--drag,0px)),0,0)}
+#panels[data-direction=send] #receivePanel,#panels[data-direction=receive] #sendPanel{position:absolute;inset:0 0 auto;visibility:hidden;pointer-events:none;transition:transform .22s cubic-bezier(.2,.75,.25,1),visibility 0s .22s}
+#panels[data-direction].dragging :is(#sendPanel,#receivePanel){visibility:visible;transition:none;user-select:none}
+#direction.dragging:before{transition:none;transform:translateX(var(--progress));background:#b9a8ff}
+#direction.dragging button{color:#23194a;transition:none}
+@media(prefers-reduced-motion:reduce){#panels[data-direction] section{transition:none!important}}
 #panels[data-direction] .switch button{height:40px}
 #panels[data-direction] #join{min-height:312px}
 #panels[data-direction] #code{font-size:26px}

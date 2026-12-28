@@ -39,7 +39,7 @@ with sync_playwright() as p:
         canvas.width=canvas.height=640
         window.cameraCanvas=canvas
         navigator.mediaDevices.getUserMedia=async options=>{
-            if(options.audio)throw Error('Permission denied')
+            if(options.audio)throw new DOMException('Permission denied','NotAllowedError')
             return canvas.captureStream(10)
         }
     }""")
@@ -69,7 +69,7 @@ with sync_playwright() as p:
         r.locator('#receiving canvas').wait_for()
         print('Wi-Fi restored after automatic retry, original scan retained')
         s.get_by_role('button',name='Listen for sound').click()
-        s.get_by_text('Mic unavailable',exact=False).wait_for()
+        s.get_by_text('Mic access blocked',exact=False).wait_for()
         s.get_by_role('button',name='Scan reply QR').click()
         with r.expect_download(timeout=30000) as d:
             reply=r.locator('canvas').screenshot()
