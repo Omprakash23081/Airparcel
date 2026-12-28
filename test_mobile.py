@@ -16,8 +16,37 @@ with sync_playwright() as p:
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             if width==375 and os.getenv('MOBILE_PREVIEW'):
                 page.screenshot(path=direction+'-preview.png')
+    touch=page.context.new_cdp_session(page)
+    def swipe(selector,dx,dy=0):
+        rect=page.locator(selector).bounding_box()
+        x=rect['x']+rect['width']/2-dx/2
+        y=rect['y']+rect['height']/2
+        for i in range(7):
+            page.wait_for_timeout(35)
+            touch.send('Input.dispatchTouchEvent',dict(type='touchStart' if i==0 else 'touchMove',
+                       touchPoints=[dict(x=x+dx*i/6,y=y+dy*i/6)]))
+        touch.send('Input.dispatchTouchEvent',dict(type='touchEnd',touchPoints=[]))
+    dialogs=[]
+    page.on('filechooser',lambda chooser:dialogs.append(chooser))
+    swipe('#drop',-130,10)
+    assert page.is_visible('#receivePanel') and not dialogs
+    swipe('#code',110)
+    assert page.is_visible('#receivePanel')
+    swipe('#direction',130)
+    assert page.is_visible('#sendPanel')
+    swipe('#drop',-30)
+    assert page.is_visible('#sendPanel') and not dialogs
+    swipe('#drop',-65,-120)
+    assert page.is_visible('#sendPanel')
+    page.wait_for_timeout(500)
+    assert page.evaluate('window.scrollY>0')
+    page.evaluate('window.scrollTo(0,0)')
+    page.wait_for_timeout(300)
+    print('Left, right, input, short and vertical gestures passed')
     page.tap('#textTab')
     page.fill('#note','keep this text')
+    swipe('#note',-120)
+    assert page.is_visible('#note')
     page.tap('#receiveTab')
     page.fill('#code','12')
     page.tap('#sendTab')

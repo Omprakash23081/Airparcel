@@ -19,6 +19,37 @@ if($('direction')){
   $('receiveTab').onclick=()=>selectDirection(true)
   selectDirection(false)
   $('direction').hidden=false
+  const mobile=matchMedia('(max-width:740px)')
+  const main=document.querySelector('main')
+  let start
+  main.addEventListener('touchstart',event=>{
+    start=null
+    if(!mobile.matches || event.touches.length!==1 ||
+      !event.target.closest('#panels,#direction') ||
+      event.target.closest('input,textarea,a,video,[contenteditable]') ||
+      window.getSelection()?.isCollapsed===false)return
+    const touch=event.touches[0]
+    if(touch.clientX<24 || touch.clientX>innerWidth-24)return
+    start={x:touch.clientX,y:touch.clientY,id:touch.identifier,time:event.timeStamp}
+  },{passive:true})
+  main.addEventListener('touchmove',event=>{
+    if(!start)return
+    const touch=event.touches[0]
+    const dy=Math.abs(touch.clientY-start.y)
+    if(event.touches.length!==1 || (dy>12 && dy>Math.abs(touch.clientX-start.x)))start=null
+  },{passive:true})
+  main.addEventListener('touchcancel',()=>{start=null},{passive:true})
+  main.addEventListener('touchend',event=>{
+    const from=start
+    start=null
+    if(!from || !mobile.matches || event.touches.length || event.timeStamp-from.time>800)return
+    const touch=event.changedTouches[0]
+    const dx=touch.clientX-from.x,dy=touch.clientY-from.y
+    if(touch.identifier!==from.id || Math.abs(dx)<Math.max(48,Math.abs(dy)*1.6))return
+    // A swipe across a button must not also trigger its tap action.
+    if(event.cancelable)event.preventDefault()
+    selectDirection(dx<0)
+  },{passive:false})
 }
 function selectText(on){
   textMode=on
