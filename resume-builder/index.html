@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Resume Builder – Student Hub</title>
-  <meta name="theme-color" content="#6843ed">
+  <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="/resume-builder/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/resume-builder/style.css">
   <script defer src="/resume-builder/app.js"></script>
@@ -24,14 +24,15 @@
       <div class="brand"><svg><use href="#doc"/></svg>Resume Builder</div>
     </div>
     <div class="header-actions">
-      <button id="templatesBtn" class="btn-ghost" type="button">Templates</button>
+      <span id="saveState" role="status"></span>
+      <button id="templatesBtn" class="btn-ghost" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 10h18M10 10v11"/></svg>Templates</button>
       <button id="sampleBtn" class="btn-ghost" type="button">Load sample</button>
       <button id="resetBtn" class="btn-ghost" type="button">Clear</button>
       <button id="themeToggle" type="button" aria-label="Toggle night mode" aria-pressed="false" title="Night mode">
         <svg class="icon-moon" aria-hidden="true"><use href="#moon"/></svg>
         <svg class="icon-sun" aria-hidden="true"><use href="#sun"/></svg>
       </button>
-      <button id="previewBtn" class="btn-primary mobile-only" type="button" aria-label="Preview resume" title="Preview"><svg aria-hidden="true"><use href="#eye"/></svg><span class="hide-sm">Preview</span></button>
+      <button id="previewBtn" class="btn-ghost" type="button" aria-label="Preview resume" title="Preview"><svg aria-hidden="true"><use href="#eye"/></svg>Preview</button>
       <button id="printBtn" class="btn-primary desktop-only" type="button" aria-label="Save PDF" title="Save PDF"><svg aria-hidden="true"><use href="#print"/></svg><span class="hide-sm">Save PDF</span></button>
     </div>
   </header>
@@ -103,31 +104,39 @@
     <div id="resizer" class="resizer no-print" role="separator" aria-orientation="vertical" aria-label="Resize editor and preview" tabindex="0"></div>
 
     <section class="preview-wrap" aria-label="Live resume preview">
-      <div id="paper" class="paper"></div>
+      <div class="preview-bar no-print">
+        <button id="layoutName" title="Change template"></button>
+        <div class="zoom" id="deskZoom"></div>
+      </div>
+      <div id="deskView" class="viewport"><div id="paper" class="pages"></div></div>
     </section>
   </main>
 
   <dialog id="tplDialog" class="tpl-dialog no-print" aria-labelledby="tplTitle">
     <div class="tpl-dialog-head">
       <div>
-        <h2 id="tplTitle">Resume Templates</h2>
-        <p>Pick a layout for your resume. Your content stays intact.</p>
+        <h2 id="tplTitle">Choose a template</h2>
+        <p>Preview the first page of each design. Switching keeps your details.</p>
       </div>
       <button id="closeTpl" class="btn-ghost" type="button" aria-label="Close templates">✕</button>
     </div>
+    <div id="tplFilters" aria-label="Layout type" role="group"></div>
     <div id="tplGrid" class="tpl-grid"></div>
   </dialog>
   <dialog id="previewDialog" class="tpl-dialog preview-dialog no-print" aria-labelledby="previewTitle">
     <div class="tpl-dialog-head">
       <div>
-        <h2 id="previewTitle">Resume Preview</h2>
+        <h2 id="previewTitle">Preview</h2>
       </div>
       <div class="header-actions">
         <button id="modalPrintBtn" class="btn-primary" type="button"><svg aria-hidden="true"><use href="#print"/></svg>Save PDF</button>
         <button id="closePreview" class="btn-ghost" type="button" aria-label="Close preview">✕</button>
       </div>
     </div>
-    <div id="modalPaperWrap" class="modal-paper-wrap"><div id="modalPaper" class="paper"></div></div>
+    <div class="preview-bar"><span id="pageInfo"></span><button id="readBtn" aria-pressed="false">Read</button><div class="zoom" id="fullZoom"></div></div>
+    <article id="reading" hidden></article>
+    <div id="modalPaperWrap" class="viewport"><div id="modalPaper" class="pages"></div></div>
   </dialog>
+  <div id="measure" aria-hidden="true" inert></div>
 </body>
 </html>

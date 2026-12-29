@@ -1,10 +1,9 @@
 const $=id=>document.getElementById(id)
 const show=(id,visible)=>$(id).hidden=!visible
-const themeQuery=matchMedia('(prefers-color-scheme:dark)')
 const getSavedTheme=()=>{try{return localStorage.getItem('airparcel-theme')}catch{return null}}
 const saveTheme=t=>{try{localStorage.setItem('airparcel-theme',t)}catch{}}
 function applyTheme(theme){
-  const dark=theme?theme==='dark':true
+  const dark=theme==='dark'
   document.documentElement.dataset.theme=dark?'dark':'light'
   const btn=$('themeToggle')
   if(btn){
@@ -13,12 +12,9 @@ function applyTheme(theme){
     btn.title=dark?'Light mode':'Night mode'
   }
   const meta=document.querySelector('meta[name="theme-color"]')
-  if(meta)meta.content=dark?'#070b14':'#2563eb'
+  if(meta)meta.content=dark?'#070b14':'#ffffff'
 }
 applyTheme(getSavedTheme())
-themeQuery.addEventListener('change',()=>{
-  if(!getSavedTheme())applyTheme()
-})
 if($('themeToggle'))$('themeToggle').onclick=()=>{
   const next=document.documentElement.dataset.theme==='dark'?'light':'dark'
   saveTheme(next)

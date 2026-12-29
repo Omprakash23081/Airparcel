@@ -8,7 +8,7 @@ function theme(mode){
   document.documentElement.dataset.theme = mode
   $('themeToggle').ariaLabel = mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
 }
-try { theme(localStorage.getItem('airparcel-theme') || 'dark') } catch { theme('dark') }
+try { theme(localStorage.getItem('airparcel-theme') === 'dark' ? 'dark' : 'light') } catch { theme('light') }
 $('themeToggle').onclick = () => {
   theme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark')
   try { localStorage.setItem('airparcel-theme', document.documentElement.dataset.theme) } catch {}

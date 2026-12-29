@@ -1,12 +1,12 @@
 const $=id=>document.getElementById(id)
 const STORAGE_KEY='student-hub-resume-v1'
-const themeQuery=matchMedia('(prefers-color-scheme:dark)')
 const getSavedTheme=()=>{try{return localStorage.getItem('airparcel-theme')}catch{return null}}
 const saveTheme=t=>{try{localStorage.setItem('airparcel-theme',t)}catch{}}
 
 function applyTheme(theme){
-  const dark=theme?theme==='dark':true
+  const dark=theme==='dark'
   document.documentElement.dataset.theme=dark?'dark':'light'
+  document.querySelector('meta[name=theme-color]').content=dark?'#070b14':'#ffffff'
   const btn=$('themeToggle')
   if(btn){
     btn.setAttribute('aria-pressed',dark)
@@ -15,7 +15,6 @@ function applyTheme(theme){
   }
 }
 applyTheme(getSavedTheme())
-themeQuery.addEventListener('change',()=>{if(!getSavedTheme())applyTheme()})
 $('themeToggle').onclick=()=>{
   const next=document.documentElement.dataset.theme==='dark'?'light':'dark'
   saveTheme(next)
@@ -62,12 +61,15 @@ function loadState(){
 }
 
 let state=loadState()
-let persistTimer=null
 function persist(){
-  clearTimeout(persistTimer)
-  persistTimer=setTimeout(()=>{
-    try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state))}catch{}
-  },250)
+  try{
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(state))
+    $('saveState').textContent='Saved locally'
+    $('saveState').className=''
+  }catch{
+    $('saveState').textContent='Not saved · check storage'
+    $('saveState').className='error'
+  }
 }
 let previewRaf=0
 function schedulePreview(){
@@ -82,22 +84,28 @@ const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const lines=s=>String(s||'').split('\n').map(x=>x.trim()).filter(Boolean)
 
 const TEMPLATES=[
-  {id:'classic',name:'Classic',tag:'ATS Friendly',desc:'Clean single-column layout with crisp section rules.'},
-  {id:'sidebar',name:'Modern Sidebar',tag:'2-Column',desc:'Tinted left sidebar for contact, skills & education.'},
-  {id:'executive',name:'Executive Banner',tag:'2-Column',desc:'Dark header banner with structured two-column body.'},
-  {id:'altacv',name:'Crimson Accent',tag:'2-Column',desc:'Crimson accents, skill pills & right-hand sidebar.'},
-  {id:'deedy',name:'Tech Split',tag:'2-Column',desc:'Lightweight uppercase header with 35/65 split.'},
-  {id:'academic',name:'Academic',tag:'Serif',desc:'Classic serif headings tailored for research & CS.'},
-  {id:'teal',name:'Teal Modern',tag:'Modern',desc:'Left-bordered header with rounded teal skill badges.'},
-  {id:'minimal',name:'Minimal',tag:'Serif',desc:'Centered typography-first layout with subtle dividers.'},
-  {id:'compact',name:'Compact 1-Page',tag:'Dense',desc:'Tighter spacing to fit everything on a single page.'}
+  {id:'classic',name:'Meridian',tag:'Single column',desc:'Navy headings and clean rules for internships and first jobs.'},
+  {id:'sidebar',name:'Harbor',tag:'Two columns',desc:'A dark contact panel beside your work and projects.'},
+  {id:'minimal',name:'Editorial',tag:'Single column',desc:'Centered serif type with quiet, balanced spacing.'},
+  {id:'executive',name:'Summit',tag:'Two columns',desc:'A midnight banner and warm brass details.'},
+  {id:'teal',name:'Juniper',tag:'Single column',desc:'Green timeline markers and grouped skill tags.'},
+  {id:'altacv',name:'Garnet',tag:'Two columns',desc:'A right rail for skills, qualifications and awards.'},
+  {id:'academic',name:'Scholar',tag:'Single column',desc:'Education comes first in this traditional academic CV.'},
+  {id:'deedy',name:'Blueprint',tag:'Two columns',desc:'A technical layout with a narrow skills column.'},
+  {id:'compact',name:'Compact',tag:'Single column',desc:'Tighter spacing for more projects and experience.'}
 ]
 
 function buildResumeHTML(data,tpl){
-  const contact=[data.email,data.phone,data.location,data.links].map(x=>x.trim()).filter(Boolean)
-  const edu=data.education.filter(e=>e.degree||e.school)
-  const proj=data.projects.filter(x=>x.title||x.bullets)
-  const exp=data.experience.filter(e=>e.role||e.company)
+  const details=[data.email,data.phone,data.location].map(x=>x.trim()).filter(Boolean)
+  const links=data.links.split(/[·|]/).map(x=>x.trim()).filter(Boolean)
+  const contact=[...details,...links]
+  const spans=items=>items.map(c=>`<span>${esc(c)}</span>`).join('')
+  const contactHTML=tpl==='classic'&&links.length
+    ?spans(details)+`<span class="profiles profile">${spans(links)}</span>`
+    :spans(contact)
+  const edu=data.education.filter(e=>e.degree||e.school||e.dates||e.gpa)
+  const proj=data.projects.filter(x=>x.title||x.bullets||x.stack)
+  const exp=data.experience.filter(e=>e.role||e.company||e.bullets||e.dates)
   const ach=lines(data.achievements)
   const skillList=data.skills.split(',').map(s=>s.trim()).filter(Boolean)
   const sideContact=tpl==='sidebar'||tpl==='executive'||tpl==='altacv'
@@ -106,7 +114,7 @@ function buildResumeHTML(data,tpl){
     <div class="r-header">
       <h1>${esc(data.name||'Your Name')}</h1>
       ${data.role?`<div class="r-role">${esc(data.role)}</div>`:''}
-      ${!sideContact&&contact.length?`<div class="r-contact">${contact.map(c=>`<span>${esc(c)}</span>`).join('')}</div>`:''}
+      ${!sideContact&&contact.length?`<div class="r-contact">${contactHTML}</div>`:''}
     </div>
   `
   const summaryHtml=data.summary?`<div class="r-section"><h3>Summary</h3><p class="r-summary">${esc(data.summary)}</p></div>`:''
@@ -121,7 +129,7 @@ function buildResumeHTML(data,tpl){
       :`<p class="r-skills">${esc(data.skills)}</p>`
   }</div>`:''
   const projHtml=proj.length?`<div class="r-section"><h3>Projects</h3>${proj.map(x=>`
-    <div class="r-entry">
+    <div class="r-entry project">
       <div class="r-entry-head"><span>${esc(x.title)}</span><span>${esc(x.stack)}</span></div>
       ${lines(x.bullets).length?`<ul>${lines(x.bullets).map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`:''}
     </div>`).join('')}</div>`:''
@@ -134,7 +142,7 @@ function buildResumeHTML(data,tpl){
   const achHtml=ach.length?`<div class="r-section"><h3>Achievements & Certifications</h3><ul>${ach.map(a=>`<li>${esc(a)}</li>`).join('')}</ul></div>`:''
 
   if(tpl==='altacv'){
-    const contactSide=contact.length?`<div class="r-section"><h3>Contact</h3><div class="r-contact">${contact.map(c=>`<span>${esc(c)}</span>`).join('')}</div></div>`:''
+    const contactSide=contact.length?`<div class="r-section"><h3>Contact</h3><div class="r-contact">${contactHTML}</div></div>`:''
     return `
       ${headerHtml}
       <div class="r-main">${summaryHtml}${expHtml}${projHtml}</div>
@@ -142,53 +150,196 @@ function buildResumeHTML(data,tpl){
     `
   }
   if(tpl==='sidebar'||tpl==='executive'||tpl==='deedy'){
-    const contactSide=sideContact&&contact.length?`<div class="r-section"><h3>Contact</h3><div class="r-contact">${contact.map(c=>`<span>${esc(c)}</span>`).join('')}</div></div>`:''
+    const contactSide=sideContact&&contact.length?`<div class="r-section"><h3>Contact</h3><div class="r-contact">${contactHTML}</div></div>`:''
     return `
       ${headerHtml}
       <div class="r-side">${contactSide}${skillsHtml}${eduHtml}${achHtml}</div>
       <div class="r-main">${summaryHtml}${expHtml}${projHtml}</div>
     `
   }
-  return headerHtml+summaryHtml+eduHtml+skillsHtml+projHtml+expHtml+achHtml
+  if(tpl==='academic')return headerHtml+eduHtml+summaryHtml+projHtml+expHtml+achHtml+skillsHtml
+  return headerHtml+summaryHtml+expHtml+projHtml+eduHtml+skillsHtml+achHtml
 }
 
+// Lay out at print size before scaling. Screen zoom never changes page breaks.
+const pageWidth=793, pageHeight=1122
+function compose(data,tpl,firstOnly=false){
+  const stage=$('measure')
+  const source=document.createElement('div')
+  source.innerHTML=buildResumeHTML(data,tpl)
+  const split=source.querySelector('.r-side')
+  function page(){
+    const sheet=document.createElement('article')
+    sheet.className='paper tpl-'+tpl
+    if(split){
+      for(const column of source.querySelectorAll('.r-side,.r-main')){
+        sheet.append(column.cloneNode(false))
+      }
+    }
+    stage.append(sheet)
+    return sheet
+  }
+  const first=page()
+  first.prepend(source.querySelector('.r-header'))
+  const columns=split?[...source.querySelectorAll('.r-side,.r-main')]:[source]
+  for(const column of columns){
+    let index=0, sheet=first
+    const target=()=>split?sheet.querySelector('.'+column.className):sheet
+    function advance(){
+      index++
+      sheet=stage.children[index]||page()
+    }
+    const overflow=()=>sheet.offsetHeight>pageHeight
+    for(const section of [...column.children]){
+      if(firstOnly&&index)break
+      target().append(section)
+      if(!overflow())continue
+      section.remove()
+      const heading=section.firstElementChild
+      // Try whole entries first. Break long lists at bullet boundaries.
+      const pieces=[]
+      for(const item of [...section.children].slice(1)){
+        const list=item.matches('ul')?item:item.querySelector('ul')
+        if(!list){
+          pieces.push(item)
+          continue
+        }
+        const bullets=[...list.children]
+        if(item!==list){
+          list.replaceChildren(bullets.shift())
+          pieces.push(item)
+        }
+        for(const li of bullets){
+          const part=list.cloneNode(false)
+          part.append(li)
+          pieces.push(part)
+        }
+      }
+      let block
+      function startBlock(){
+        block=section.cloneNode(false)
+        block.append(heading.cloneNode(true))
+        target().append(block)
+      }
+      startBlock()
+      for(const item of pieces){
+        block.append(item)
+        if(!overflow())continue
+        item.remove()
+        if(block.childElementCount===1)block.remove()
+        if(firstOnly){index++;break}
+        if(target().childElementCount||index===0){
+          advance()
+          startBlock()
+        }else if(!block.isConnected)startBlock()
+        block.append(item)
+      }
+    }
+  }
+  return [...stage.children].map(sheet=>{
+    const frame=document.createElement('div')
+    frame.className='sheet'
+    frame.dataset.height=sheet.offsetHeight
+    frame.append(sheet)
+    return frame
+  })
+}
+
+const views=[
+  {box:$('deskView'),pages:$('paper'),controls:$('deskZoom')},
+  {box:$('modalPaperWrap'),pages:$('modalPaper'),controls:$('fullZoom')}
+]
+function scalePage(frame,factor){
+  frame.style.width=pageWidth*factor+'px'
+  frame.style.height=Number(frame.dataset.height)*factor+'px'
+  frame.firstElementChild.style.transform='scale('+factor+')'
+}
+function fitPreview(){
+  for(const view of views){
+    const {box,pages,controls}=view
+    if(!box.clientWidth)continue
+    const fit=Math.min(1.15,(box.clientWidth-24)/pageWidth)
+    const factor=view.zoom||fit
+    view.factor=factor
+    for(const frame of pages.children)scalePage(frame,factor)
+    controls.querySelector('output').textContent=Math.round(factor*100)+'%'
+    controls.firstElementChild.disabled=factor<=0.25
+    controls.querySelector('[data-step="1"]').disabled=factor>=2
+  }
+  for(const thumb of $('tplGrid').querySelectorAll('.tpl-thumb')){
+    if(thumb.clientWidth)scalePage(thumb.firstElementChild,thumb.clientWidth/pageWidth)
+  }
+}
+for(const view of views){
+  view.controls.innerHTML='<button data-step="-1" aria-label="Zoom out">−</button><output></output><button data-step="1" aria-label="Zoom in">+</button><button data-step="0" title="Fit to width">Fit</button>'
+  view.controls.onclick=e=>{
+    if(!e.target.matches('button'))return
+    const step=Number(e.target.dataset.step)
+    const box=view.box
+    const top=box.scrollTop/view.factor
+    view.zoom=step?Math.max(.25,Math.min(2,Math.round((view.factor+step*.15)*100)/100)):0
+    fitPreview()
+    box.scrollTop=top*view.factor
+  }
+}
+const observer=new ResizeObserver(fitPreview)
+for(const view of views)observer.observe(view.box)
+observer.observe($('tplGrid'))
 function renderPreview(){
-  const p=$('paper')
-  const tpl=state.template||'classic'
-  p.className='paper tpl-'+tpl
-  p.innerHTML=buildResumeHTML(state,tpl)
+  const tpl=TEMPLATES.find(t=>t.id===state.template)||TEMPLATES[0]
+  const sheets=compose(state,tpl.id)
+  $('paper').replaceChildren(...sheets)
+  $('layoutName').textContent=tpl.name+' ▾'
+  $('pageInfo').textContent=sheets.some(frame=>Number(frame.dataset.height)>pageHeight)
+    ?'A4 · Long content':'A4 · '+sheets.length+(sheets.length===1?' page':' pages')
   fitPreview()
 }
 
+$('layoutName').onclick=openTemplateGallery
 function openTemplateGallery(){
   const grid=$('tplGrid')
-  const previewData=state.name||state.summary||state.skills?state:sampleData()
+  const filters=$('tplFilters')
+  filters.replaceChildren()
   grid.replaceChildren()
+  const hasDetails=simpleFields.some(key=>state[key])||
+    [state.education,state.projects,state.experience].some(items=>items.some(item=>Object.values(item).some(Boolean)))
+  const data=hasDetails?state:sampleData()
+  $('tplTitle').nextElementSibling.textContent=hasDetails
+    ?'Compare your first page. Switching keeps your details.'
+    :'Sample details show each layout. Your resume stays blank.'
   for(const tpl of TEMPLATES){
-    const active=(state.template||'classic')===tpl.id
+    const active=state.template===tpl.id
     const btn=document.createElement('button')
-    btn.type='button'
-    btn.className='tpl-card'+(active?' active':'')
-    btn.innerHTML=`
-      <div class="tpl-thumb"><div class="paper tpl-${tpl.id}">${buildResumeHTML(previewData,tpl.id)}</div></div>
-      <div class="tpl-meta"><strong>${esc(tpl.name)}</strong><span class="tpl-tag">${active?'Selected':esc(tpl.tag)}</span></div>
-      <p class="tpl-desc">${esc(tpl.desc)}</p>
-    `
+    btn.className='tpl-card'
+    btn.setAttribute('aria-pressed',active)
+    btn.dataset.layout=tpl.tag
+    btn.innerHTML=`<div class="tpl-thumb" aria-hidden="true"></div>
+      <div class="tpl-meta"><strong>${esc(tpl.name)}</strong><span>${active?'✓ Selected':esc(tpl.tag)}</span></div>
+      <p>${esc(tpl.desc)}</p>`
+    btn.firstElementChild.append(compose(data,tpl.id,true)[0])
     btn.onclick=()=>{
       state.template=tpl.id
       persist()
       renderPreview()
+      $('deskView').scrollTo(0,0)
       $('tplDialog').close()
     }
     grid.append(btn)
   }
-  $('tplDialog').showModal()
-  requestAnimationFrame(()=>{
-    for(const thumb of grid.querySelectorAll('.tpl-thumb')){
-      const paper=thumb.querySelector('.paper')
-      if(paper)paper.style.transform=`scale(${(thumb.clientWidth/794).toFixed(4)})`
+  for(const label of ['All designs','Single column','Two columns']){
+    const btn=document.createElement('button')
+    btn.textContent=label
+    btn.setAttribute('aria-pressed',label==='All designs')
+    btn.onclick=()=>{
+      for(const item of filters.children)item.setAttribute('aria-pressed',item===btn)
+      for(const card of grid.children)card.hidden=label!=='All designs'&&label!==card.dataset.layout
+      fitPreview()
     }
-  })
+    filters.append(btn)
+  }
+  $('tplDialog').showModal()
+  grid.scrollTop=0
+  fitPreview()
 }
 
 function renderRepeat(containerId,listKey,fields,labelPrefix){
@@ -255,21 +406,6 @@ const expFields=[
   {key:'bullets',label:'Responsibilities (one per line)',placeholder:'Improved API speed by 35%...',textarea:true,full:true}
 ]
 
-let fitRaf=0
-function fitPreview(){
-  if(fitRaf)return
-  fitRaf=requestAnimationFrame(()=>{
-    fitRaf=0
-    const wrap=document.querySelector('.preview-wrap')
-    const paper=$('paper')
-    if(!wrap||!paper)return
-    const ratio=innerWidth<=960?0.96:0.9
-    const scale=Math.min((wrap.clientWidth*ratio)/794,1.15)
-    paper.style.setProperty('--paper-zoom',Math.max(0.35,scale).toFixed(3))
-  })
-}
-window.addEventListener('resize',fitPreview)
-
 function syncAll(){
   for(const id of simpleFields)$(id).value=state[id]||''
   renderRepeat('eduList','education',eduFields,'Education')
@@ -285,23 +421,36 @@ $('addEdu').onclick=()=>{state.education.push({degree:'',school:'',dates:'',gpa:
 $('addProj').onclick=()=>{state.projects.push({title:'',stack:'',bullets:''});persist();syncAll()}
 $('addExp').onclick=()=>{state.experience.push({role:'',company:'',dates:'',bullets:''});persist();syncAll()}
 
-$('sampleBtn').onclick=()=>{state=sampleData();persist();syncAll()}
-$('resetBtn').onclick=()=>{state=emptyData();persist();syncAll()}
-$('printBtn').onclick=()=>window.print()
+function replaceResume(create,message){
+  if(!confirm(message))return
+  state={...create(),template:state.template}
+  persist()
+  syncAll()
+}
+$('sampleBtn').onclick=()=>replaceResume(sampleData,'Replace the current resume with sample details?')
+$('resetBtn').onclick=()=>replaceResume(emptyData,'Clear all resume details saved in this browser?')
+$('printBtn').onclick=()=>{renderPreview();window.print()}
 $('modalPrintBtn').onclick=()=>{$('previewDialog').close();window.print()}
 $('closePreview').onclick=()=>$('previewDialog').close()
-$('previewDialog').onclick=e=>{if(e.target===$('previewDialog'))$('previewDialog').close()}
+function readMode(on){
+  $('reading').hidden=!on
+  $('modalPaperWrap').hidden=on
+  $('fullZoom').hidden=on
+  $('readBtn').textContent=on?'A4 view':'Read'
+  $('readBtn').setAttribute('aria-pressed',on)
+  if(on){
+    $('reading').innerHTML=buildResumeHTML(state,'classic')
+    $('reading').scrollTop=0
+  }else fitPreview()
+}
+$('readBtn').onclick=()=>readMode($('reading').hidden)
 $('previewBtn').onclick=()=>{
-  const tpl=state.template||'classic'
-  const mp=$('modalPaper')
-  mp.className='paper tpl-'+tpl
-  mp.innerHTML=buildResumeHTML(state,tpl)
+  readMode(false)
+  renderPreview()
+  $('modalPaper').replaceChildren(...Array.from($('paper').children,p=>p.cloneNode(true)))
   $('previewDialog').showModal()
-  requestAnimationFrame(()=>{
-    const wrap=$('modalPaperWrap')
-    const scale=Math.min((wrap.clientWidth-4)/794,1)
-    mp.style.setProperty('--modal-zoom',Math.max(0.32,scale).toFixed(3))
-  })
+  $('modalPaperWrap').scrollTo(0,0)
+  fitPreview()
 }
 
 const sectionTabs=$('sectionTabs')
@@ -310,11 +459,12 @@ if(sectionTabs){
     const tab=e.target.closest('.sec-tab')
     if(!tab)return
     const sec=tab.dataset.sec
+    tab.scrollIntoView({block:'nearest',inline:'center'})
     for(const b of sectionTabs.querySelectorAll('.sec-tab'))b.classList.toggle('active',b===tab)
     for(const c of document.querySelectorAll('.editor .card')){
       const match=c.dataset.sec===sec
       c.classList.toggle('active-sec',match)
-      if(match&&innerWidth>960)c.scrollIntoView({behavior:'smooth',block:'nearest'})
+      if(match&&innerWidth>960)c.scrollIntoView({behavior:'smooth',block:'start'})
     }
   })
 }
@@ -324,13 +474,13 @@ const resizer=$('resizer')
 const SPLIT_KEY='student-hub-resume-split'
 try{
   const savedSplit=localStorage.getItem(SPLIT_KEY)
-  if(savedSplit)workspace.style.setProperty('--split',savedSplit)
+  if(savedSplit)workspace.style.setProperty('--split',Math.min(65,Math.max(30,parseFloat(savedSplit)))+'%')
 }catch{}
 
 if(resizer&&workspace){
   let splitTimer=null
   const setSplit=pct=>{
-    const clamped=Math.max(25,Math.min(75,pct)).toFixed(2)+'%'
+    const clamped=Math.max(30,Math.min(65,pct)).toFixed(2)+'%'
     workspace.style.setProperty('--split',clamped)
     clearTimeout(splitTimer)
     splitTimer=setTimeout(()=>{try{localStorage.setItem(SPLIT_KEY,clamped)}catch{}},200)
@@ -359,7 +509,7 @@ if(resizer&&workspace){
   resizer.addEventListener('keydown',e=>{
     if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return
     e.preventDefault()
-    const cur=parseFloat(workspace.style.getPropertyValue('--split'))||48
+    const cur=parseFloat(workspace.style.getPropertyValue('--split'))||43
     setSplit(cur+(e.key==='ArrowRight'?2:-2))
   })
 }

@@ -24,20 +24,6 @@
   --dir-bg:#12192b;--dir-border:rgba(148,173,255,0.14);--dir-drag:#2563eb;--dir-drag-text:#f1f5f9;
   --focus-ring:rgba(59,130,246,0.4);--recv-border:rgba(148,173,255,0.14);--recv-bg:#12192b;--dot-grid:rgba(148,173,255,0.08)
 }
-@media(prefers-color-scheme:dark){
-  :root:not([data-theme=light]){
-    color-scheme:dark;
-    --text:#f1f5f9;--purple:#3b82f6;--primary-bg:#2563eb;--primary-hover:#1d4ed8;--gray:#94a3b8;--muted:#cbd5e1;--muted-strong:#e2e8f0;
-    --bg:#060913;--bg-glow:#122552;--surface:#0c111e;--surface-2:#12192b;--border:rgba(148,173,255,0.12);--border-dashed:rgba(59,130,246,0.45);
-    --card-shadow:0 14px 36px rgba(0,0,0,0.5),inset 0 1px 0 rgba(255,255,255,0.05);--purple-soft:#112042;
-    --switch-active:#1e293b;--switch-shadow:0 2px 6px rgba(0,0,0,0.45);
-    --input-bg:#090e1a;--input-bg-alt:#090e1a;--input-border:rgba(148,173,255,0.15);--drop-hover:#131d33;--placeholder:#64748b;
-    --tip-bg:#12192b;--tip-icon:#94a3b8;--dot:#334155;--backdrop:#040710aa;--green:#34d399;--link:#60a5fa;--divider:rgba(148,173,255,0.12);
-    --network-bg:#112042;--network-text:#93c5fd;--conn-bg:#12192b;--paired-bg:#0d2c22;--paired-text:#34d399;--danger:#f87171;
-    --dir-bg:#12192b;--dir-border:rgba(148,173,255,0.14);--dir-drag:#2563eb;--dir-drag-text:#f1f5f9;
-    --focus-ring:rgba(59,130,246,0.4);--recv-border:rgba(148,173,255,0.14);--recv-bg:#12192b;--dot-grid:rgba(148,173,255,0.08)
-  }
-}
 body{margin:0;background:radial-gradient(ellipse at 50% 0%,var(--bg-glow),transparent 58%),radial-gradient(var(--dot-grid) 1px,transparent 1px),var(--bg);background-size:100% 100%,24px 24px,100% 100%;min-height:100vh}
 header,.header-actions,.brand,button,h2,footer,footer span,.tip{display:flex;align-items:center}
 header{justify-content:space-between;width:100%;padding:18px clamp(24px,3.4vw,72px)}
@@ -55,10 +41,6 @@ button:hover{color:var(--purple)}
 .icon-sun{display:none}
 :root[data-theme=dark] .icon-moon{display:none}
 :root[data-theme=dark] .icon-sun{display:block}
-@media(prefers-color-scheme:dark){
-  :root:not([data-theme=light]) .icon-moon{display:none}
-  :root:not([data-theme=light]) .icon-sun{display:block}
-}
 main{width:min(924px,92%);margin:clamp(8px,1.5vh,20px) auto 0;text-align:center;padding-bottom:38px}
 h1{margin:0;letter-spacing:-.05em;font-size:clamp(36px,4.6vw,62px);line-height:1.12}
 h1 span,#choose span{color:var(--purple)}
