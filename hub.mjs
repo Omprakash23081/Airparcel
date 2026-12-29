@@ -9,6 +9,9 @@ const hubAssets=new Map([
   ['/hub/style.css','hub/style.css'],
   ['/hub/app.js','hub/app.js'],
   ['/hub/apps.json','hub/apps.json'],
+  ['/notes/','notes/index.html'],
+  ['/notes/style.css','notes/style.css'],
+  ['/notes/app.js','notes/app.js'],
   ['/resume-builder/','resume-builder/index.html'],
   ['/resume-builder/icon.svg','resume-builder/icon.svg'],
   ['/resume-builder/style.css','resume-builder/style.css'],
@@ -31,8 +34,8 @@ const server=http.createServer((req,res)=>{
     res.writeHead(302,{Location:'/airparcel/'+(url.search||'')})
     return res.end()
   }
-  if(pathname==='/resume-builder'){
-    res.writeHead(302,{Location:'/resume-builder/'+(url.search||'')})
+  if(pathname==='/resume-builder'||pathname==='/notes'){
+    res.writeHead(302,{Location:pathname+'/'+(url.search||'')})
     return res.end()
   }
   if(pathname.startsWith('/airparcel/')){

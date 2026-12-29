@@ -2,9 +2,10 @@ import {createHash} from 'node:crypto'
 import {readFileSync, mkdirSync, copyFileSync, writeFileSync} from 'node:fs'
 
 const site='.cf-public/site'
-for(const dir of ['hub','airparcel','resume-builder']) mkdirSync(site+'/'+dir,{recursive:true})
+for(const dir of ['hub','airparcel','resume-builder','notes']) mkdirSync(site+'/'+dir,{recursive:true})
 copyFileSync('hub/index.html',site+'/index.html')
 for(const file of ['hub/apps.json','hub/app.js','hub/style.css','hub/icon.svg',
+  'notes/index.html','notes/app.js','notes/style.css',
   'resume-builder/index.html','resume-builder/app.js','resume-builder/style.css','resume-builder/icon.svg',
   'robots.txt','sitemap.xml','legacy-sw.js']){
   copyFileSync(file,site+'/'+(file==='legacy-sw.js'?'sw.js':file))

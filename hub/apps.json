@@ -20,10 +20,10 @@
   {
     "id": "study-notes",
     "name": "Quick Notes",
-    "description": "Lightweight local scratchpad for class notes, formulas, and code snippets.",
+    "description": "Write and search class notes. Changes save automatically in this browser.",
     "path": "/notes/",
     "category": "Study",
-    "status": "soon",
+    "status": "live",
     "icon": "note"
   }
 ]

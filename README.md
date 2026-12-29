@@ -1,6 +1,6 @@
 # Airparcel
 
-**[Student Hub](https://studysharp.in/) · [Resume Builder](https://studysharp.in/resume-builder/) · [Open Airparcel](https://studysharp.in/airparcel/)** · [Local setup](#run-locally) · [Project structure](#project-structure) · [Testing](#testing) · [Deployment](CLOUDFLARE.md)
+**[Student Hub](https://studysharp.in/) · [Quick Notes](https://studysharp.in/notes/) · [Resume Builder](https://studysharp.in/resume-builder/) · [Open Airparcel](https://studysharp.in/airparcel/)** · [Local setup](#run-locally) · [Project structure](#project-structure) · [Testing](#testing) · [Deployment](CLOUDFLARE.md)
 
 Share original files and text directly between browsers. Pair once, then send in either direction while both tabs stay open. No account, app installation or cloud file storage is required.
 
@@ -49,7 +49,7 @@ Both tabs must reach the pairing service to rebuild a closed connection. When fu
 
 ## Run locally
 
-For the full Student Hub, run `npm start` from the project directory and open the URL printed in the terminal. Select Airparcel or Resume Builder. For standalone Airparcel tests, use the commands below.
+For the full Student Hub, run `npm start` from the project directory and open the URL printed in the terminal. Select Airparcel, Resume Builder or Quick Notes. Notes are saved in local storage in the current browser and are lost if site data is cleared. For standalone Airparcel tests, use the commands below.
 
 Use Node.js 22 or newer and a current WebRTC-capable browser. The local server requires no npm dependencies.
 

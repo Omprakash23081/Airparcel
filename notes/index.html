@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Quick Notes – Student Hub</title>
+  <meta name="description" content="Write and search notes that save automatically in this browser. No account needed.">
+  <link rel="icon" href="/hub/icon.svg">
+  <link rel="stylesheet" href="/hub/style.css">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <svg class="defs" aria-hidden="true">
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></symbol>
+  </svg>
+  <header>
+    <a href="/" class="brand"><img class="brand-logo" src="/hub/icon.svg" alt="">Student Hub</a>
+    <button id="themeToggle" aria-label="Switch theme">      <svg class="icon-moon" aria-hidden="true"><use href="#moon"/></svg>
+      <svg class="icon-sun" aria-hidden="true"><use href="#sun"/></svg>
+</button>
+  </header>
+  <main>
+    <div class="bar">
+      <h1>Quick <span>Notes</span></h1>
+      <button id="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New note</button>
+    </div>
+    <div class="workspace">
+      <aside aria-label="My notes">
+        <label class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input type="search" id="search" placeholder="Search notes" aria-label="Search notes">
+        </label>
+        <div id="list"></div>
+      </aside>
+      <section aria-label="Note editor">
+        <div class="tools">
+          <button id="browse" aria-expanded="false" aria-controls="list">☰ Notes</button>
+          <span id="status" role="status">Loading notes…</span>
+          <button id="remove" aria-label="Delete note" title="Delete note"><svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>
+        </div>
+        <input disabled id="title" placeholder="Untitled note" aria-label="Note title" maxlength="160">
+        <textarea disabled id="body" aria-label="Note text" placeholder="Start writing here…"></textarea>
+        <div class="bottom"><span id="count"></span><span>Only in this browser</span></div>
+      </section>
+    </div>
+    <p class="hint">Notes stay on this device. Clearing site data or closing a private session removes them.</p>
+  </main>
+</body>
+</html>
