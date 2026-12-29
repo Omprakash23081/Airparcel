@@ -59,7 +59,7 @@ with sync_playwright() as p:
             b.fill('#code',a.input_value('#sending input'))
         assert len(b.evaluate('window.positions'))==2
         check(a,b,size,hashlib.sha256(download.value.path().read_bytes()).hexdigest())
-        b.get_by_role('button',name='Done',exact=True).click()
+        b.locator('#receivedStatus').wait_for()
         a.wait_for_selector('#compose:not([hidden])',state='attached')
         size=64*1024**2+97
         a.evaluate("""()=>{
@@ -69,7 +69,7 @@ with sync_playwright() as p:
         }""")
         choose(b,size)
         a.get_by_role('button',name='Save file',exact=True).click()
-        a.get_by_role('button',name='Done',exact=True).wait_for()
+        a.locator('#receivedStatus').wait_for()
         digest=a.evaluate("""async()=>{
           const root=await navigator.storage.getDirectory()
           const handle=await root.getFileHandle('stream-resume.bin')
@@ -77,7 +77,7 @@ with sync_playwright() as p:
           return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),x=>x.toString(16).padStart(2,'0')).join('')
         }""")
         check(b,a,size,digest)
-        a.get_by_role('button',name='Done',exact=True).click()
+        assert not a.is_visible('#recentFiles')
         b.wait_for_selector('#compose:not([hidden])',state='attached')
         b.evaluate('window.cuts=[1048576]')
         # Keep the retry open long enough to cancel it on both sides.
@@ -85,6 +85,7 @@ with sync_playwright() as p:
             page.route('**/resume',lambda route:route.abort())
         choose(a,8*1024**2)
         for page in (a,b):
+            page.click('#devices summary')
             page.get_by_role('button',name='Cancel retry').click()
             page.get_by_text('Transfer stopped',exact=True).wait_for()
             assert page.evaluate('!paired && !recovery && !Object.keys(held).length && !savedTicket()')

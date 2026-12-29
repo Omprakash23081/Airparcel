@@ -27,7 +27,7 @@ with sync_playwright() as p:
         s.click('#generate')
         r.fill('#code',s.input_value('#sending input'))
         status()
-        r.get_by_role('button',name='Done',exact=True).click()
+        r.get_by_role('button',name='Close text',exact=True).click()
         s.wait_for_selector('#compose:not([hidden])',state='attached')
         for page,other in [(s,r),(r,s)]:
             page.reload()
@@ -38,9 +38,10 @@ with sync_playwright() as p:
         status()
         send(r,s,'after broken link')
         print('Broken link recovered')
+        r.click('#devices summary')
         r.click('#disconnect')
         for page in [s,r]:
-            page.locator('#disconnect').wait_for(state='hidden')
+            page.locator('#devices[data-state=online]').wait_for(state='hidden')
             assert not page.evaluate('savedTicket()')
             page.reload()
             assert not page.evaluate('paired||recovery')

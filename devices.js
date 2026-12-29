@@ -49,7 +49,12 @@ function showDevices(){
   $('invite').hidden=!link?.invited||!!link.choice||button.hidden
   button.disabled=!!link?.choice
   button.textContent=link?.choice?'Request sent':link?.invited?'Accept & remember':'Remember device'
-  $('devices').hidden=!list.length
+  const menu=$('devices')
+  menu.hidden=!list.length&&!link&&!recovery
+  if(menu.hidden)menu.open=false
+  $('connection').hidden=!link&&!recovery
+  menu.dataset.state=recovery?'retry':link?'online':'offline'
+  if(!link&&!recovery)$('connectionState').textContent='Disconnected'
   $('deviceRows').replaceChildren()
   for(const device of list){
     const row=document.createElement('div')
@@ -103,6 +108,7 @@ function finishTrust(link){
       remember(link.ticket)
       deviceMessage('Saved for automatic reconnect.')
       $('connectionState').textContent='Connected to '+saved.name
+      $('devices').open=false
     }
   }
   showDevices()

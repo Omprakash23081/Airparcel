@@ -20,10 +20,11 @@ with sync_playwright() as p:
  s.fill('#note','Hello नमस्ते 🌎')
  code=join()
  assert r.input_value('#receiving textarea')=='Hello नमस्ते 🌎'
- r.get_by_role('button',name='Done',exact=True).click()
+ r.get_by_role('button',name='Close text',exact=True).click()
  s.wait_for_selector('#compose:not([hidden])',state='attached')
+ r.click('#devices summary')
  r.click('#disconnect')
- s.locator('#disconnect').wait_for(state='hidden')
+ s.locator('#devices[data-state=online]').wait_for(state='hidden')
  print('text passed')
  r.fill('#code',code)
  r.wait_for_selector('text=Code unavailable',state='visible')
@@ -35,14 +36,18 @@ with sync_playwright() as p:
  downloads=[]
  r.on('download',lambda download:downloads.append(download))
  join()
- r.get_by_role('button',name='Done',exact=True).wait_for()
- assert r.locator('#receiving a').count()==2
+ r.locator('#receivedStatus').wait_for()
+ assert r.locator('#downloadLinks a').count()==2
  for d in downloads:
   assert d.path().read_bytes()=={'sample.bin':data,'empty.txt':b''}[d.suggested_filename]
  assert any(d.suggested_filename=='sample.bin' for d in downloads)
  print('automatic downloads',len(downloads))
- r.get_by_role('button',name='Done',exact=True).click()
- print('files passed')
+ assert r.is_visible('#waiting') and not r.is_visible('#receiving')
+ r.click('#recentFiles summary')
+ with r.expect_download() as retry:
+  r.locator('#downloadLinks a').first.click()
+ assert retry.value.path().read_bytes()==data
+ print('files, automatic reset and download retry passed')
  r.set_viewport_size(dict(width=375,height=800))
  if url.startswith('https:'):
   b.close()
@@ -58,7 +63,7 @@ with sync_playwright() as p:
  data=bytes(67108864)
  s.click('#generate')
  r.click('text=Save file')
- r.get_by_role('button',name='Done',exact=True).click()
+ r.locator('#receivedStatus').wait_for()
  import hashlib
  assert r.evaluate("""async () => {
    const root=await navigator.storage.getDirectory()

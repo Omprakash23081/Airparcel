@@ -193,6 +193,28 @@ function localDescription(sdp){
 // own ordered data channel so sending and receiving can progress independently.
 let paired=null, pairing=null
 const completed={}
+let receiptTimer,downloadTimer
+function clearDownloads(){
+  clearTimeout(downloadTimer)
+  for(const link of $('downloadLinks').children)URL.revokeObjectURL(link.href)
+  $('downloadLinks').replaceChildren()
+  $('recentFiles').open=false
+  $('recentFiles').hidden=true
+}
+function showReceipt(links,size,time){
+  clearDownloads()
+  if(links.length){
+    // A browser may block automatic downloads. Keep the last batch briefly.
+    $('downloadLinks').append(...links)
+    $('recentFiles').hidden=false
+    downloadTimer=setTimeout(clearDownloads,5*60*1000)
+  }
+  const status=$('receivedStatus')
+  status.textContent='✓ Received · '+bytes(size)+' · '+bytes(size*1000/time)+'/s avg'
+  status.hidden=false
+  clearTimeout(receiptTimer)
+  receiptTimer=setTimeout(()=>{status.hidden=true},6000)
+}
 // Keep credentials inside this tab. Only an actual reload or a broken link
 // may use them, never an ordinary visit or a link with a new pairing code.
 const resumeKey='airparcel-rejoin-v1'
@@ -266,7 +288,7 @@ function cancelRecovery(){
   unlockPairing()
   $('disconnect').hidden=true
   $('disconnect').onclick=null
-  $('connectionState').textContent='Disconnected · Pair again to share'
+  $('connectionState').textContent='Disconnected'
 }
 function delay(ms,signal){
   return new Promise(resolve=>{
@@ -292,7 +314,6 @@ async function restoreLink(ticket){
     $('generate').disabled=true
     $('scanSend').disabled=true
   }
-  $('connection').hidden=false
   $('disconnect').hidden=false
   $('disconnect').textContent='Cancel retry'
   $('disconnect').onclick=()=>{autoPaused=true;cancelRecovery()}
@@ -367,7 +388,6 @@ function keepConnection(pc,first,lan,ticket){
   paired=link
   pairing=null
   document.body.classList.add('paired')
-  $('connection').hidden=false
   $('connectionState').textContent='Connected'
   $('disconnect').hidden=false
   $('disconnect').textContent='Disconnect'
@@ -390,10 +410,12 @@ function keepConnection(pc,first,lan,ticket){
     if(paired!==link)return
     if(['closed','failed'].includes(pc.connectionState))disconnect(link,'lost')
     if(pc.connectionState==='disconnected'){
+      $('devices').dataset.state='retry'
       $('connectionState').textContent='Reconnecting…'
       clearTimeout(link.grace)
       link.grace=setTimeout(()=>{if(pc.connectionState==='disconnected')disconnect(link,'lost')},15000)
     }else if(pc.connectionState==='connected'){
+      $('devices').dataset.state='online'
       $('connectionState').textContent='Connected'
     }
   }
@@ -411,7 +433,7 @@ function disconnect(link,reason='manual'){
   paired=null
   if(reason==='manual'||reason==='remote')autoPaused=true
   deviceMessage('')
-  showDevices()
+  if(reason!=='lost'||!link.ticket)showDevices()
   clearInterval(link.renew)
   clearTimeout(link.grace)
   const ticket=(reason==='lost'||reason==='reload')&&link.ticket
@@ -421,7 +443,7 @@ function disconnect(link,reason='manual'){
     try{link.first.send('leave')}catch{}
   }
   document.body.classList.remove('paired')
-  $('connectionState').textContent='Disconnected · Pair again to share'
+  $('connectionState').textContent='Disconnected'
   $('disconnect').hidden=true
   $('disconnect').onclick=null
   link.pc.ondatachannel=null
@@ -462,7 +484,6 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
   if(!session){
     pairing=items?'compose':'join'
     showDevices()
-    $('connection').hidden=true
   }
   if($('direction') && (!incoming || (!session.active.compose && !files.length && !$('note').value)))selectDirection(!items)
   if(incoming && $('panels').dataset.direction==='send')$('receiveTab').classList.add('unread')
@@ -524,6 +545,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
   }
   const downloads=[]
   if(items)show('sentStatus',false)
+  else show('receivedStatus',false)
   show(form,false)
   panel.hidden=false
   function add(tag,value){
@@ -902,8 +924,16 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
       }else if(state==='done'&&m.done){
         if(session)finishBatch()
         else stop()
-        summary()
-        button(session?'Done':'Receive again',reset,'secondary')
+        if(info.message){
+          summary()
+          button('Close text',reset,'secondary')
+        }else{
+          const unread=$('receiveTab').classList.contains('unread')
+          const links=downloads.splice(0)
+          reset()
+          showReceipt(links,totalBytes,totalTime)
+          if(unread)$('receiveTab').classList.add('unread')
+        }
       }else throw Error('Incomplete or invalid transfer.')
     }
     let queue=Promise.resolve()

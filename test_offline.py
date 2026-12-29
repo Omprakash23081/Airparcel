@@ -83,7 +83,7 @@ with sync_playwright() as p:
         assert not posts
         print('Two QR scans, exact file and zero pairing requests passed')
         for page in (s,r):
-            page.locator('#disconnect').wait_for()
+            page.locator('#devices[data-state=online]').wait_for()
             page.evaluate("window.initialPeer=paired.pc")
         r.click('#sendTab')
         r.click('#textTab')
@@ -124,12 +124,13 @@ with sync_playwright() as p:
         r.click('#textTab')
         r.fill('#note','Simultaneous reply')
         r.click('#generate')
-        s.get_by_role('button',name='Done',exact=True).wait_for()
+        s.get_by_role('button',name='Close text',exact=True).wait_for()
         assert s.input_value('#receiving textarea')=='Simultaneous reply'
         assert s.is_visible('#sending')
         print('Reverse text while a large file awaits save passed')
+        r.click('#devices summary')
         r.click('#disconnect')
-        s.locator('#disconnect').wait_for(state='hidden')
+        s.locator('#devices[data-state=online]').wait_for(state='hidden')
         assert s.evaluate('paired===null') and r.evaluate('paired===null')
         print('Disconnect propagated to both tabs')
     except Exception:

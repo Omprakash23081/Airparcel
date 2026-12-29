@@ -87,7 +87,7 @@ with sync_playwright() as p:
             assert d.value.path().read_bytes()==payload
             assert laptop.evaluate('window.stopped')
             for device in (sender,receiver):
-                device.locator('#disconnect').wait_for()
+                device.locator('#devices[data-state=online]').wait_for()
                 device.evaluate('window.originalConnection=paired.pc')
             if receiver==phone: phone.click('#sendTab')
             receiver.click('#textTab')

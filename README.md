@@ -8,10 +8,12 @@ Share original files and text directly between browsers. Pair once, then send in
 
 ## Send your first file
 
+Airparcel connects one pair of browsers at a time. You can send multiple files together. Receive resets after each batch. If automatic downloads are blocked, use **Download again** within five minutes, before receiving another batch.
+
 1. Open [Airparcel](https://studysharp.in/airparcel/) on both devices.
 2. In **Send**, choose **Files** or **Text**, then select **Get share code**.
 3. On the other device, enter the four digits in **Receive** or scan the QR with the phone camera. The transfer starts when the devices connect. If prompted, choose where to save the file.
-4. Keep both tabs open. Either device can send more files or messages. Select **Disconnect** when finished.
+4. Keep both tabs open. Either device can send more files or messages. Select **My devices → Disconnect** when finished.
 
 > [!IMPORTANT]
 > A four-digit code expires after five minutes and can be claimed once. Anyone who guesses it first can connect. Share it privately with someone you trust. Disconnect if an unexpected device joins.
@@ -43,7 +45,7 @@ Camera frames and microphone input are processed locally. The service worker cac
 
 ### Remember your own devices
 
-Once connected, choose **Remember device** on both screens and name the other device. Each browser stores a shared pairing secret locally. Open Airparcel online in the same browsers to reconnect to the last saved device, even after a restart. **My devices** lets you connect to another saved peer or **Forget** one. Only save private devices. A connected peer can send files without another approval. Disconnect ends the session and leaves saved devices intact.
+Once connected, open **My devices → Remember device** and select **Accept & remember** on the other screen. Name the other device on each screen. Each browser stores a shared pairing secret locally. Open Airparcel online in the same browsers to reconnect to the last saved device, even after a restart. **My devices** lets you connect to another saved peer or **Forget** one. Only save private devices. A connected peer can send files without another approval. Disconnect ends the session and leaves saved devices intact.
 
 ### Android Gallery
 

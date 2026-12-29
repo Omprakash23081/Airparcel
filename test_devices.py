@@ -24,7 +24,8 @@ with TemporaryDirectory() as root, sync_playwright() as p:
     a.fill('#note','pair')
     a.click('#generate')
     b.fill('#code',a.input_value('#sending input'))
-    b.get_by_role('button',name='Done',exact=True).click()
+    b.get_by_role('button',name='Close text',exact=True).click()
+    a.click('#devices summary')
     a.click('#trust')
     wait(b,'!!paired.invited')
     assert not b.evaluate('savedDevices().length')
@@ -68,7 +69,12 @@ with TemporaryDirectory() as root, sync_playwright() as p:
     a.locator('#receiving textarea').wait_for()
     assert a.input_value('#receiving textarea')=='second'
     a.click('#devices summary')
+    assert a.get_attribute('#devices','data-state')=='online'
+    a.click('#disconnect')
+    for page in (a,b):page.locator('#devices[data-state=offline]').wait_for()
     a.get_by_role('button',name='Forget',exact=True).click()
+    b.click('#devices summary')
+    b.get_by_role('button',name='Forget',exact=True).click()
     for page in (a,b):
         wait(page,'!paired&&!savedDevices().length')
         page.context.close()

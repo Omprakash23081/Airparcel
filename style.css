@@ -172,14 +172,10 @@ section video{width:min(100%,230px);height:min(29vh,196px);background:#191831;ob
 
 #sending .primary:disabled,#receiving .primary:disabled{opacity:.65;cursor:wait}
 
-#connection{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;background:var(--conn-bg);border-radius:15px;padding:10px 16px;margin:0 0 14px;font-size:14px;color:var(--muted-strong)}
-.paired #connection{color:var(--paired-text);background:var(--paired-bg)}
-.paired #connectionState:before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#219569;margin-right:8px}
 #receiveTab.unread:after{content:'';width:8px;height:8px;border-radius:50%;background:#16835a}
 #disconnect{min-height:36px;color:var(--danger);font-size:14px}
 #waiting,.paired #join{display:none}
 .paired #join:not([hidden])+#waiting{display:block;padding:30px 10px;text-align:center}
-@media(max-width:740px){#connection{font-size:13px;padding:8px 12px}}
 
 .recovering #generate,.recovering #scanSend,.recovering #join{pointer-events:none;opacity:.5}
 
@@ -205,7 +201,6 @@ button:disabled{cursor:wait;opacity:.65}
 #codeHint{margin-top:4px}
 #join .tip{line-height:1.5}
 #join .tip svg{flex:none}
-#connectionState{overflow-wrap:anywhere;line-height:1.45}
 dialog{max-height:88dvh;overscroll-behavior:contain}
 dialog h2{outline:none;margin-bottom:16px}
 dialog ol{margin:0;padding:0;list-style:none;counter-reset:steps}
@@ -238,8 +233,6 @@ dialog summary{color:var(--link);font-size:15px}
   .primary:active{box-shadow:none}
 }
 
-#connection{flex-wrap:wrap}
-#connectionState{flex:1 1 180px}
 #devices,#deviceMessage,#shareStatus{display:block;margin:0 auto 14px;font-size:14px;color:var(--muted-strong);line-height:1.5}
 #devices{background:var(--conn-bg);border-radius:14px;padding:10px 16px;text-align:left}
 #devices summary{cursor:pointer;font-weight:600}
@@ -262,8 +255,6 @@ dialog summary{color:var(--link);font-size:15px}
   main>.lead{display:none}
   main>h1{margin:0 auto 16px;font-size:clamp(26px,8vw,32px)}
   .paired main>h1{display:none}
-  #connection{gap:6px 10px}
-  #connectionState{flex:1 1 auto}
   #disconnect{font-size:13px}
   #panels[data-direction] section{padding:14px}
   #direction{margin-bottom:10px}
@@ -278,3 +269,21 @@ dialog summary{color:var(--link);font-size:15px}
 #invite div{display:flex;align-items:center;justify-content:space-between;gap:6px}
 #invite button{min-height:42px;padding:0 10px;font-size:14px;color:var(--muted)}
 #invite #acceptTrust{background:var(--primary-bg);color:white;border-radius:12px}
+
+#devices{border:1px solid transparent;padding:0 14px}
+#devices[data-state=online]{background:var(--paired-bg);color:var(--paired-text)}
+#devices[data-state=offline]{color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,var(--surface))}
+#devices summary{display:flex;align-items:center;gap:8px;min-height:46px;list-style:none;white-space:nowrap}
+#devices summary::-webkit-details-marker{display:none}
+#devices summary:after{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 2px 4px}
+#devices[open] summary:after{transform:rotate(225deg);margin-bottom:-3px}
+#connectionState{margin-left:auto;font-size:13px;font-weight:500;text-overflow:ellipsis;overflow:hidden}
+#connectionState:before{content:'';display:inline-block;background:currentColor;border-radius:50%;width:7px;height:7px;margin-right:6px}
+#devices[open]{padding-bottom:10px}
+#connection{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#disconnect{margin-left:auto}
+#deviceRows{color:var(--muted-strong)}
+#receivedStatus{display:block;color:var(--green);margin:8px auto;text-align:center;font-weight:600}
+#recentFiles{text-align:center;padding:6px 0;border:0;font-size:14px;color:var(--link)}
+#downloadLinks a{overflow-wrap:anywhere;padding:8px 0}
+#receivePanel:has(#receiving:not([hidden])) #recentFiles{display:none}
