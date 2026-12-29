@@ -1,14 +1,14 @@
 # Airparcel
 
-**[Open Airparcel at studysharp.in](https://studysharp.in/)** · [Local setup](#run-locally) · [Project structure](#project-structure) · [Testing](#testing) · [Deployment](CLOUDFLARE.md)
+**[Student Hub](https://studysharp.in/) · [Resume Builder](https://studysharp.in/resume-builder/) · [Open Airparcel](https://studysharp.in/airparcel/)** · [Local setup](#run-locally) · [Project structure](#project-structure) · [Testing](#testing) · [Deployment](CLOUDFLARE.md)
 
 Share original files and text directly between browsers. Pair once, then send in either direction while both tabs stay open. No account, app installation or cloud file storage is required.
 
-[![Airparcel desktop interface with Send and Receive panels](docs/airparcel.png)](https://studysharp.in/)
+[![Airparcel desktop interface with Send and Receive panels](docs/airparcel.png)](https://studysharp.in/airparcel/)
 
 ## Send your first file
 
-1. Open [studysharp.in](https://studysharp.in/) on both devices.
+1. Open [Airparcel](https://studysharp.in/airparcel/) on both devices.
 2. In **Send**, choose **Files** or **Text**, then select **Get share code**.
 3. On the other device, enter the four digits in **Receive** or scan the QR with the phone camera. The transfer starts when the devices connect. If prompted, choose where to save the file.
 4. Keep both tabs open. Either device can send more files or messages. Select **Disconnect** when finished.
@@ -49,12 +49,14 @@ Both tabs must reach the pairing service to rebuild a closed connection. When fu
 
 ## Run locally
 
+For the full Student Hub, run `npm start` from the project directory and open the URL printed in the terminal. Select Airparcel or Resume Builder. For standalone Airparcel tests, use the commands below.
+
 Use Node.js 22 or newer and a current WebRTC-capable browser. The local server requires no npm dependencies.
 
 ```sh
 git clone https://github.com/Omprakash23081/Airparcel.git
 cd Airparcel
-npm start
+npm run airparcel
 ```
 
 Open [http://127.0.0.1:4173](http://127.0.0.1:4173) in two tabs for a local code transfer. Stop the server with Ctrl+C.

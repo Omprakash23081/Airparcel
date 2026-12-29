@@ -1,12 +1,12 @@
 # Airparcel on Cloudflare
 
-The public Worker serves the web UI at https://airparcel.airparcel.workers.dev/ and sends only pairing requests to one SQLite-backed Durable Object. No file data is stored or relayed by Cloudflare. Pairing state stays in memory. A Worker deployment or restart can invalidate unused codes.
+The public Worker serves [Student Hub](https://studysharp.in/), [Airparcel](https://studysharp.in/airparcel/) and [Resume Builder](https://studysharp.in/resume-builder/). It sends only pairing requests to one SQLite-backed Durable Object. No file data is stored or relayed by Cloudflare. Pairing state stays in memory. A Worker deployment or restart can invalidate unused codes.
 
 ## Development
 
 Install Wrangler 4 and Node 24. Run `node build-assets.mjs` once to initialize the asset directory, then `npx wrangler dev --local`. The build copies only approved static assets. For a release, run `npx wrangler deploy --dry-run`, then `npx wrangler deploy` in the intended account. Pushing to GitHub by itself does not deploy this Worker.
 
-For browser checks set AIRPARCEL_URL to the site origin without a trailing slash. Run test_qr.py and test_ui.py with Python, Playwright Chromium, NumPy and OpenCV.
+For browser checks set AIRPARCEL_URL to `https://studysharp.in/airparcel` without a trailing slash. Run test_qr.py and test_ui.py with Python, Playwright Chromium, NumPy and OpenCV.
 
 ## Limits
 

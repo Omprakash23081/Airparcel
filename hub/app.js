@@ -80,6 +80,9 @@ function render(query=''){
   }
 }
 
+// QR codes generated before Airparcel moved under the Hub.
+if(/^#(?:lan-)?[0-9]{4}$/.test(location.hash)) location.replace('/airparcel/'+location.hash)
+
 fetch('/hub/apps.json')
   .then(r=>r.json())
   .then(data=>{apps=data;renderCategories();render()})

@@ -1,12 +1,14 @@
 import { ReconnectRooms } from './reconnect.mjs'
 import { DurableObject } from 'cloudflare:workers'
 
+// Keep existing root clients and the Hub's Airparcel app in the same pairing rooms.
+const pairingPath = request => new URL(request.url).pathname.replace(/^\/airparcel\//, '/')
 const headers = {'Cache-Control':'no-store','Content-Type':'application/json'}
 const reply = (status, body=null) => new Response(body,{status,headers})
 
 export default {
   async fetch(request, env) {
-    const path = new URL(request.url).pathname
+    const path = pairingPath(request)
     if (request.method !== 'POST' || !['/create','/join','/answer','/resume'].includes(path)) return reply(404)
     if (!request.headers.get('Content-Type')?.startsWith('application/json')) return reply(415)
     const size = Number(request.headers.get('Content-Length'))
@@ -29,7 +31,7 @@ export class Pairing extends DurableObject {
   failures = 0
 
   async fetch(req) {
-    const path = new URL(req.url).pathname
+    const path = pairingPath(req)
     let data
     try { data = await req.json() } catch { return reply(400) }
     if (!data || typeof data !== 'object') return reply(400)

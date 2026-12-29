@@ -7,7 +7,7 @@
     "command": "node build-assets.mjs"
   },
   "assets": {
-    "directory": "./.cf-public"
+    "directory": "./.cf-public/site"
   },
   "durable_objects": {
     "bindings": [
