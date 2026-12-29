@@ -24,22 +24,25 @@ $('themeToggle').onclick=()=>{
   applyTheme(next)
 }
 
-let apps=[], activeCat='All'
-const catIcons={All:'hub-logo',Transfer:'cat-transfer',Resume:'doc',Study:'note'}
+let apps=[], activeCat=null
+const catIcons={Transfer:'cat-transfer',Resume:'doc',Study:'note'}
 function renderCategories(){
-  const cats=['All',...new Set(apps.map(a=>a.category))]
+  const cats=new Set(apps.map(a=>a.category))
   const host=$('cats')
   host.replaceChildren()
   for(const cat of cats){
     const btn=document.createElement('button')
     btn.type='button'
     btn.className='cat-btn'
-    btn.setAttribute('role','tab')
-    btn.setAttribute('aria-selected',cat===activeCat)
+    btn.setAttribute('aria-pressed',cat===activeCat)
     const icon=catIcons[cat]||'hub-logo'
     btn.innerHTML=`<svg aria-hidden="true"><use href="#${icon}"/></svg><span></span>`
     btn.querySelector('span').textContent=cat
-    btn.onclick=()=>{activeCat=cat;renderCategories();render($('filter').value)}
+    btn.onclick=()=>{
+      activeCat=activeCat===cat ? null : cat
+      for(const item of host.children) item.setAttribute('aria-pressed',item===btn && activeCat!==null)
+      render($('filter').value)
+    }
     host.append(btn)
   }
 }
@@ -47,7 +50,7 @@ function renderCategories(){
 function render(query=''){
   const q=query.trim().toLowerCase()
   const list=apps.filter(a=>
-    (activeCat==='All'||a.category===activeCat)&&
+    (activeCat===null||a.category===activeCat)&&
     (!q||a.name.toLowerCase().includes(q)||a.description.toLowerCase().includes(q)||a.category.toLowerCase().includes(q))
   )
   const grid=$('grid')

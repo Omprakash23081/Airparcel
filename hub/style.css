@@ -53,7 +53,7 @@ h1 span{background:var(--hero-grad);-webkit-background-clip:text;background-clip
 .cat-btn{gap:6px;padding:6px 14px;border-radius:999px;font-size:13px;font-weight:600;color:var(--muted);background:var(--surface);border:1px solid var(--border);transition:background-color .15s,color .15s,border-color .15s}
 .cat-btn svg{width:14px;height:14px}
 .cat-btn:hover{border-color:var(--purple);color:var(--purple)}
-.cat-btn[aria-selected=true]{background:var(--pill-active-bg);color:var(--pill-active-text);border-color:transparent}
+.cat-btn[aria-pressed=true]{background:var(--pill-active-bg);color:var(--pill-active-text);border-color:transparent}
 
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:20px;text-align:left}
 .card{display:flex;flex-direction:column;gap:14px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:22px;box-shadow:var(--card-shadow);text-decoration:none;color:inherit;transition:transform .16s ease,border-color .16s ease}
