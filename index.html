@@ -24,6 +24,7 @@
 </svg>
 <header><div class="brand"><svg><use href="#plane"/></svg>Airparcel</div><div class="header-actions"><button id="themeToggle" type="button" aria-label="Toggle night mode" aria-pressed="false" title="Night mode"><svg class="icon-moon" aria-hidden="true"><use href="#moon"/></svg><svg class="icon-sun" aria-hidden="true"><use href="#sun"/></svg></button><button id="help"><svg><use href="#info"/></svg>How it works</button></div></header>
 <main><h1>Share files <span>instantly.</span></h1><p class="lead">Send files and text directly. Scan a QR code or enter four digits.</p>
+<button type="button" id="installApp" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Install Airparcel</button>
 <div id="connection" hidden><span id="connectionState" role="status"></span><button id="trust" hidden>Remember device</button><button id="disconnect">Disconnect</button></div>
 <small id="deviceMessage" role="status" hidden></small>
 <details id="devices" hidden><summary>My devices</summary><div id="deviceRows"></div></details>
@@ -57,7 +58,7 @@
 <div id="receiving" hidden aria-label="Receive status"></div></section>
 </div>
 <footer><span><svg><use href="#lock"/></svg>Encrypted transfer</span><i></i><span><svg viewBox="0 0 24 24"><path d="M3 3l18 18M7 7a6 6 0 0 0 0 12h9m4-2a5 5 0 0 0-3-9A7 7 0 0 0 10 4"/></svg>No cloud storage</span><i></i><span><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg>No sign-up</span></footer>
-<small id="installHint" hidden>To share from Gallery, install Airparcel from the Chrome menu, then choose Share → Airparcel.</small>
+<small id="installHint" hidden>If the install button is unavailable, open Airparcel in Chrome and choose Add to Home screen → Install.</small>
 <small id="ready" role="status"></small>
 <nav class="guides" aria-label="File transfer guides">
 <a href="phone-to-computer">Transfer files from phone to computer ↗</a>
@@ -86,7 +87,7 @@
 <li><strong>Keep both tabs open</strong><p>Send more files in either direction. Tap Disconnect when you’re done.</p></li>
 </ol>
 <details><summary>Reconnect my devices</summary><p>After pairing, select Remember device on both screens. Only save your own private devices. Next time, open Airparcel online in the same browsers to reconnect to your last device. Disconnect ends the current session. Use My devices → Forget to remove a pairing.</p></details>
-<details><summary>Share from Android Gallery</summary><p>Install Airparcel from the Chrome menu on Android. In Gallery, choose photos or videos, tap Share and select Airparcel. Check the connected device and tap Send files. Keep both screens open.</p></details>
+<details><summary>Share from Android Gallery</summary><p>Tap Install Airparcel and confirm on Android. In Gallery, choose photos or videos, tap Share and select Airparcel. Check the connected device and tap Send files. Keep both screens open.</p></details>
 <details><summary>Sharing without internet</summary><p>First open Airparcel online on both devices and wait for “Ready for offline use”. Later, join the same Wi-Fi or hotspot. Show the offline QR on the laptop and allow the mic. Scan it in Airparcel on the phone. The phone plays a pairing sound. If that fails, scan the reply QR.</p></details>
 <button class="primary" id="close">Got it</button></dialog>
 </body></html>

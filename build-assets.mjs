@@ -22,7 +22,7 @@ for(const file of ['devices.js','manifest.webmanifest','airparcel-192.png','airp
 }
 const sw=readFileSync('sw.js','utf8')
 const hash=version.update(sw).digest('hex').slice(0,16)
-writeFileSync(site+'/airparcel/sw.js',sw.replace('airparcel-shell-6','airparcel-shell-'+hash))
+writeFileSync(site+'/airparcel/sw.js',sw.replace('airparcel-shell-7','airparcel-shell-'+hash))
 writeFileSync(site+'/_redirects',`/phone-to-computer /airparcel/phone-to-computer 301
 /send-large-videos /airparcel/send-large-videos 301
 `)

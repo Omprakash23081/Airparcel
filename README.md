@@ -47,7 +47,7 @@ Once connected, choose **Remember device** on both screens and name the other de
 
 ### Android Gallery
 
-Install [Airparcel](https://studysharp.in/airparcel/) from Chrome on Android to register it as a share target. Select photos or videos in Gallery, choose **Share → Airparcel**, check the receiving device and tap **Send files**. The service worker hands shared items to the page once and expires unclaimed items after one minute. Normal browser transfers require no install.
+Open [Airparcel](https://studysharp.in/airparcel/) in Chrome on Android and tap **Install Airparcel** when available to register it as a share target. Select photos or videos in Gallery, choose **Share → Airparcel**, check the receiving device and tap **Send files**. The service worker hands shared items to the page once and expires unclaimed items after one minute. Normal browser transfers require no install.
 
 ### Reconnection and resume
 

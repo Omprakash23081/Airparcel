@@ -244,3 +244,6 @@ dialog summary{color:var(--link);font-size:15px}
 #deviceRows button,#trust{font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:10px;padding:6px 10px;cursor:pointer}
 #deviceRows button:disabled,#trust:disabled{opacity:.68;cursor:default}
 #installHint{display:block;margin:12px auto;text-align:center}
+#installApp{margin:-5px auto 16px;min-height:44px;padding:0 18px;border-radius:24px;color:var(--link);background:var(--purple-soft);border:1px solid var(--border-dashed);font-size:14px}
+#installApp svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#installApp:focus-visible{outline:3px solid var(--focus-ring)}

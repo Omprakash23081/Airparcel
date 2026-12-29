@@ -162,9 +162,60 @@ function initDevices(){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoConnect()})
 }
 
-if(/Android/i.test(navigator.userAgent)&&!matchMedia('(display-mode: standalone)').matches){
-  document.getElementById('installHint').hidden=false
+function setupMobileInstall(){
+  if(!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)&&!navigator.userAgentData?.mobile)return
+  const button=document.getElementById('installApp')
+  const hint=document.getElementById('installHint')
+  const standalone=matchMedia('(display-mode: standalone)')
+  const key='airparcel-installed'
+  let pending,installed=false
+  try{installed=localStorage.getItem(key)==='yes'}catch{}
+  if(navigator.standalone||standalone.matches)installed=true
+  if(/iPhone|iPad|iPod/i.test(navigator.userAgent)){
+    hint.textContent='In Safari, tap Share → Add to Home Screen to install Airparcel.'
+  }
+  function render(){
+    button.hidden=installed||!pending
+    hint.hidden=installed||!!pending
+  }
+  function complete(){
+    pending=null
+    installed=true
+    try{localStorage.setItem(key,'yes')}catch{}
+    render()
+  }
+  window.addEventListener('appinstalled',complete)
+  window.addEventListener('storage',event=>{
+    if(event.key===key&&event.newValue==='yes')complete()
+  })
+  standalone.addEventListener?.('change',()=>{if(standalone.matches)complete()})
+  window.addEventListener('beforeinstallprompt',event=>{
+    if(standalone.matches||navigator.standalone||typeof event.prompt!=='function')return
+    event.preventDefault()
+    // A fresh browser offer also covers reinstalling after an uninstall.
+    installed=false
+    pending=event
+    render()
+  })
+  button.onclick=async()=>{
+    const offer=pending
+    if(!offer)return
+    pending=null
+    button.disabled=true
+    try{
+      await offer.prompt()
+      if((await offer.userChoice).outcome==='accepted')complete()
+    }catch{
+      // The browser can withdraw the offer. Keep manual instructions available.
+    }finally{
+      button.disabled=false
+      render()
+    }
+  }
+  render()
 }
+setupMobileInstall()
+
 async function takeShare(){
   const id=location.hash.slice(7)
   history.replaceState(null,'',location.pathname)
