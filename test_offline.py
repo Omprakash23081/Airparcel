@@ -90,13 +90,13 @@ with sync_playwright() as p:
         r.fill('#note','Sending back from phone')
         r.click('#generate')
         assert s.input_value('#receiving textarea')=='Sending back from phone'
-        r.click('#sending .primary')
+        r.wait_for_selector('#compose:not([hidden])',state='attached')
         r.click('#files')
         r.set_input_files('#picker',dict(name='reply.bin',mimeType='application/octet-stream',buffer=payload))
         with s.expect_download(timeout=30000) as second:
             r.click('#generate')
         assert second.value.path().read_bytes()==payload
-        s.click('#sending .primary')
+        s.wait_for_selector('#compose:not([hidden])',state='attached')
         s.click('#textTab')
         s.fill('#note','Still connected')
         s.click('#generate')
@@ -106,9 +106,9 @@ with sync_playwright() as p:
         assert not posts
         print('Same offline connection reused in both directions for 4 transfers')
         # Each endpoint can also send while a large incoming transfer awaits saving.
-        s.click('#sending .primary')
+        s.wait_for_selector('#compose:not([hidden])',state='attached')
         r.click('#sendTab')
-        r.click('#sending .primary')
+        r.wait_for_selector('#compose:not([hidden])',state='attached')
         s.click('#files')
         s.evaluate('''()=>{
             const d=new DataTransfer()

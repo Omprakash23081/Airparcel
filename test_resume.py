@@ -60,7 +60,7 @@ with sync_playwright() as p:
         assert len(b.evaluate('window.positions'))==2
         check(a,b,size,hashlib.sha256(download.value.path().read_bytes()).hexdigest())
         b.get_by_role('button',name='Done',exact=True).click()
-        a.get_by_role('button',name='Send again').click()
+        a.wait_for_selector('#compose:not([hidden])',state='attached')
         size=64*1024**2+97
         a.evaluate("""()=>{
           window.cuts=[3145728]
@@ -78,7 +78,7 @@ with sync_playwright() as p:
         }""")
         check(b,a,size,digest)
         a.get_by_role('button',name='Done',exact=True).click()
-        b.get_by_role('button',name='Send again').click()
+        b.wait_for_selector('#compose:not([hidden])',state='attached')
         b.evaluate('window.cuts=[1048576]')
         # Keep the retry open long enough to cancel it on both sides.
         for page in (a,b):

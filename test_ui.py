@@ -21,7 +21,7 @@ with sync_playwright() as p:
  code=join()
  assert r.input_value('#receiving textarea')=='Hello नमस्ते 🌎'
  r.get_by_role('button',name='Done',exact=True).click()
- s.click('text=Send again')
+ s.wait_for_selector('#compose:not([hidden])',state='attached')
  r.click('#disconnect')
  s.locator('#disconnect').wait_for(state='hidden')
  print('text passed')
@@ -49,7 +49,7 @@ with sync_playwright() as p:
   exit()
  assert r.evaluate('document.documentElement.scrollWidth')==375
  r.click('#receiveTab')
- s.click('text=Send again')
+ s.wait_for_selector('#compose:not([hidden])',state='attached')
  r.evaluate("""() => {window.showSaveFilePicker=async ({suggestedName})=>{
    const root=await navigator.storage.getDirectory()
    return root.getFileHandle(suggestedName,{create:true})
@@ -66,7 +66,7 @@ with sync_playwright() as p:
    return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer()))).map(x=>x.toString(16).padStart(2,'0')).join('')
  }""")==hashlib.sha256(data).hexdigest()
  print('disk stream passed')
- s.click('text=Send again')
+ s.wait_for_selector('#compose:not([hidden])',state='attached')
  s.evaluate("() => {const d=new DataTransfer();d.items.add(new File([new Uint8Array(67108864)],'next.bin'));const p=document.querySelector('#picker');p.files=d.files;p.dispatchEvent(new Event('change'))}")
  s.click('#generate')
  r.wait_for_selector('text=Save file')

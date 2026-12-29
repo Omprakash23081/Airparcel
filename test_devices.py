@@ -28,7 +28,12 @@ with TemporaryDirectory() as root, sync_playwright() as p:
     a.click('#trust')
     wait(b,'!!paired.invited')
     assert not b.evaluate('savedDevices().length')
-    b.click('#trust')
+    b.click('#skipTrust')
+    wait(a,'!paired.choice')
+    assert not a.evaluate('savedDevices().length')
+    a.click('#trust')
+    b.click('#acceptTrust')
+    assert not b.is_visible('#invite')
     for page in (a,b):
         wait(page,'savedDevices().length===1')
         assert page.evaluate("""async()=>{

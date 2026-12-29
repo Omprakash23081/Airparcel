@@ -114,18 +114,35 @@ function selectText(on){
   $('textTab').setAttribute('aria-pressed',on)
   show('note',on)
   show('drop',!on)
+  updatePicker()
   if(on)$('note').focus()
 }
 $('files').onclick=()=>selectText(false)
 $('textTab').onclick=()=>selectText(true)
+const mobilePicker=matchMedia('(max-width:740px) and (pointer:coarse), (pointer:coarse) and (hover:none)')
+function updatePicker(){
+  const media=mobilePicker.matches
+  show('otherFiles',media&&!textMode)
+  if(files.length)return
+  $('choose').innerHTML=media?'Choose <span>photos or videos</span>':'Drop files here or <span>browse</span>'
+  $('detail').textContent=media?'Original quality':'Any file type · Original quality'
+}
+mobilePicker.addEventListener('change',updatePicker)
+updatePicker()
+let sentTimer
 function select(list){
   if(!list.length)return
+  show('sentStatus',false)
   files=Array.from(list)
   $('choose').textContent=files.length===1?files[0].name:files.length+' files selected'
-  $('detail').textContent=bytes(files.reduce((n,f)=>n+f.size,0))+' · Click to change'
+  $('detail').textContent=bytes(files.reduce((n,f)=>n+f.size,0))+' · Change selection'
 }
-$('drop').onclick=()=>$('picker').click()
-$('picker').onchange=e=>select(e.target.files)
+$('drop').onclick=()=>$(mobilePicker.matches?'mediaPicker':'picker').click()
+$('otherFiles').onclick=()=>$('picker').click()
+$('mediaPicker').onchange=$('picker').onchange=e=>{
+  select(e.target.files)
+  e.target.value=''
+}
 $('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('over')}
 $('drop').ondragleave=()=>$('drop').classList.remove('over')
 $('drop').ondrop=e=>{e.preventDefault();$('drop').ondragleave();select(e.dataTransfer.files)}
@@ -133,7 +150,7 @@ $('generate').onclick=()=>sendSelection(false)
 $('scanSend').onclick=()=>sendSelection(true)
 function sendSelection(scanToSend){
   if(paired?.active.compose)return
-  if(!textMode&&!files.length)return $('picker').click()
+  if(!textMode&&!files.length)return $('drop').click()
   if(textMode&&!$('note').value)return $('note').focus()
   const selection=textMode?[new File([$('note').value],'message.txt')]:files
   if(paired)return transfer(selection,null,textMode,paired.lan,false,false,paired)
@@ -351,7 +368,7 @@ function keepConnection(pc,first,lan,ticket){
   pairing=null
   document.body.classList.add('paired')
   $('connection').hidden=false
-  $('connectionState').textContent='Connected · Send and receive until disconnected'
+  $('connectionState').textContent='Connected'
   $('disconnect').hidden=false
   $('disconnect').textContent='Disconnect'
   $('disconnect').onclick=()=>disconnect(link)
@@ -377,7 +394,7 @@ function keepConnection(pc,first,lan,ticket){
       clearTimeout(link.grace)
       link.grace=setTimeout(()=>{if(pc.connectionState==='disconnected')disconnect(link,'lost')},15000)
     }else if(pc.connectionState==='connected'){
-      $('connectionState').textContent='Connected · Send and receive until disconnected'
+      $('connectionState').textContent='Connected'
     }
   }
   first.addEventListener('message',event=>{
@@ -506,6 +523,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
     route.textContent=lan?'Local network only':local?'Local network':'Direct WebRTC'
   }
   const downloads=[]
+  if(items)show('sentStatus',false)
   show(form,false)
   panel.hidden=false
   function add(tag,value){
@@ -648,17 +666,23 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
       clearInterval(meterTimer)
       controller.abort()
       c.onmessage=c.onopen=c.onclose=null
-      delete session.active[form]
-      completed[form]=reset
+      if(session)delete session.active[form]
       if(items){
         if(message)$('note').value=''
         else{
           files=[]
-          $('picker').value=''
-          $('choose').innerHTML='Drop files here or <span>browse</span>'
-          $('detail').textContent='Any file type · Original quality'
+          updatePicker()
         }
-      }else if(c!==session.first)c.close()
+        reset()
+        const status=$('sentStatus')
+        status.textContent='✓ Sent · '+bytes(totalBytes)+' · '+bytes(totalBytes*1000/totalTime)+'/s avg'
+        status.hidden=false
+        clearTimeout(sentTimer)
+        sentTimer=setTimeout(()=>{status.hidden=true},6000)
+      }else{
+        completed[form]=reset
+        if(c!==session.first)c.close()
+      }
     }
     const offer=()=>{
       const file=items[index]
@@ -826,15 +850,12 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
           finishFile(items[index].size)
           if(++index===items.length){
             send({done:true})
-            screen('Transfer complete',session?'Ready for another transfer.':'You can close this tab.',false)
-            summary()
-            button('Send again',reset)
-            if(session)return finishBatch()
-            pairing=null
-            showDevices()
-            ended=true
-            controller.abort()
-            c.onclose=()=>pc.close()
+            finishBatch()
+            if(!session){
+              pairing=null
+              showDevices()
+              c.onclose=()=>pc.close()
+            }
           }
           else {state='ready';offer()}
         }else throw Error('Unexpected response.')

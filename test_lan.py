@@ -20,15 +20,15 @@ with sync_playwright() as p:
     with r.expect_download(timeout=60000) as d:
         r.fill('#code',code)
     assert d.value.path().read_bytes()==payload
-    for page in (s,r):
-        assert page.inner_text('.route')=='Local network only'
+    assert r.inner_text('.route')=='Local network only'
+    assert 'Sent' in s.inner_text('#sentStatus')
     assert requests[-1].post_data_json['lan'] is True
     offers=[line for line in requests[-1].post_data_json['sdp'].splitlines() if line.startswith('a=candidate:')]
     assert offers and all(' typ host' in line for line in offers)
     print('LAN code, host-only offer, received bytes and route labels passed')
     print('Receiver HTTP pairing payload:',sum(len(x.post_data) for x in requests),'bytes for',len(payload),'file bytes')
     r.click('#receiving .secondary')
-    s.click('text=Send again')
+    s.wait_for_selector('#compose:not([hidden])',state='attached')
     s.click('#textTab')
     s.fill('#note','Local QR test')
     s.click('#generate')

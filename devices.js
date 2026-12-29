@@ -46,8 +46,9 @@ function showDevices(){
   const link=paired
   const button=$('trust')
   button.hidden=!link?.ticket||!crypto.subtle||!!savedDevice(link.ticket.token)
+  $('invite').hidden=!link?.invited||!!link.choice||button.hidden
   button.disabled=!!link?.choice
-  button.textContent=link?.choice?'Waiting for other device…':link?.invited?'Remember too':'Remember device'
+  button.textContent=link?.choice?'Request sent':link?.invited?'Accept & remember':'Remember device'
   $('devices').hidden=!list.length
   $('deviceRows').replaceChildren()
   for(const device of list){
@@ -74,9 +75,15 @@ function trustChannel(link,channel){
   link.trustChannel=channel
   channel.onopen=()=>{if(link.choice)channel.send(link.choice)}
   channel.onmessage=e=>{
-    if(paired!==link||typeof e.data!=='string'||link.invited||!/^[a-f0-9]{32}$/.test(e.data))return
+    if(paired!==link||link.ticket.trusted)return
+    if(e.data==='decline'&&link.choice){
+      link.choice=null
+      deviceMessage('Request declined. You can still send files.')
+      showDevices()
+      return
+    }
+    if(typeof e.data!=='string'||link.invited||!/^[a-f0-9]{32}$/.test(e.data))return
     link.invited=e.data
-    if(!link.choice)deviceMessage('The other device wants to reconnect automatically. Only remember your own devices.')
     finishTrust(link)
   }
   channel.onclose=()=>{
@@ -94,7 +101,8 @@ function finishTrust(link){
     if(writeDevices([saved,...savedDevices().filter(d=>d.token!==token)])){
       link.ticket.trusted=true
       remember(link.ticket)
-      deviceMessage('Saved. Open Airparcel on both devices to reconnect automatically.')
+      deviceMessage('Saved for automatic reconnect.')
+      $('connectionState').textContent='Connected to '+saved.name
     }
   }
   showDevices()
@@ -107,7 +115,7 @@ function requestTrust(){
   link.deviceName=name.trim().slice(0,50)
   link.choice=sessionNonce()
   if(link.trustChannel?.readyState==='open')link.trustChannel.send(link.choice)
-  deviceMessage('Tap Remember device on the other screen too.')
+  deviceMessage('On the other device, tap “Accept & remember” and confirm the name.')
   finishTrust(link)
 }
 function startTrust(link){
@@ -151,6 +159,13 @@ function autoConnect(){
 }
 function initDevices(){
   $('trust').onclick=requestTrust
+  $('acceptTrust').onclick=requestTrust
+  $('skipTrust').onclick=()=>{
+    if(!paired?.invited||paired.choice)return
+    if(paired.trustChannel?.readyState==='open')paired.trustChannel.send('decline')
+    paired.invited=null
+    showDevices()
+  }
   showDevices()
   addEventListener('storage',event=>{
     if(event.key!==null&&event.key!==deviceStore)return

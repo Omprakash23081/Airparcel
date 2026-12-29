@@ -61,12 +61,14 @@ with sync_playwright() as p:
     assert page.is_visible('#sendPanel')
     swipe('#drop',-30)
     assert page.is_visible('#sendPanel') and not dialogs
+    page.set_viewport_size({'width':375,'height':520})
     swipe('#drop',-65,-120)
     assert page.is_visible('#sendPanel')
     page.wait_for_timeout(500)
     assert page.evaluate('window.scrollY>0')
     page.evaluate('window.scrollTo(0,0)')
     page.wait_for_timeout(300)
+    page.set_viewport_size({'width':375,'height':812})
     print('Left, right, input, short and vertical gestures passed')
     page.tap('#textTab')
     page.fill('#note','keep this text')
@@ -93,4 +95,24 @@ with sync_playwright() as p:
     assert page.input_value('#receiving textarea')=='mobile QR'
     assert page.is_visible('#receivePanel')
     print('Mobile panels, draft, partial code, desktop resize and QR auto-receive passed')
+    page.tap('#sendTab')
+    page.tap('#files')
+    with page.expect_file_chooser() as other:
+        page.tap('#otherFiles')
+    assert other.value.element.get_attribute('accept') is None
+    other.value.set_files([])
+    for _ in range(2):
+        with page.expect_file_chooser() as pick:
+            page.tap('#drop')
+        assert pick.value.element.get_attribute('accept')=='image/*,video/*'
+        pick.value.set_files(dict(name='sample.jpg',mimeType='image/jpeg',buffer=b'photo'))
+        with sender.expect_download(timeout=30000) as download:
+            page.tap('#generate')
+        assert download.value.path().read_bytes()==b'photo'
+        page.locator('#sentStatus').wait_for()
+        assert page.is_visible('#drop') and not page.is_visible('#sending')
+        assert page.evaluate('files.length===0&&!document.querySelector("#mediaPicker").value')
+        assert page.evaluate('document.querySelector("#generate").getBoundingClientRect().top-document.querySelector("#drop").getBoundingClientRect().bottom<=48')
+        assert page.locator('#sendPanel').bounding_box()['height']<385
+    print('Mobile media and general file pickers, automatic reset and repeat send passed')
     browser.close()

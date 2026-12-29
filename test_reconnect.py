@@ -13,7 +13,6 @@ with sync_playwright() as p:
             page.locator('body.paired').wait_for()
             assert page.evaluate('paired.first.readyState')=='open'
     def send(a,b,msg):
-        if a.is_visible('#sending .primary'):a.click('#sending .primary')
         a.click('#textTab')
         a.fill('#note',msg)
         a.click('#generate')
@@ -21,7 +20,7 @@ with sync_playwright() as p:
         assert b.input_value('#receiving textarea')==msg
         b.locator('#receiving .secondary').wait_for()
         b.click('#receiving .secondary')
-        a.get_by_role('button',name='Send again').click()
+        a.wait_for_selector('#compose:not([hidden])',state='attached')
     try:
         s.click('#textTab')
         s.fill('#note','pair')
@@ -29,7 +28,7 @@ with sync_playwright() as p:
         r.fill('#code',s.input_value('#sending input'))
         status()
         r.get_by_role('button',name='Done',exact=True).click()
-        s.get_by_role('button',name='Send again').click()
+        s.wait_for_selector('#compose:not([hidden])',state='attached')
         for page,other in [(s,r),(r,s)]:
             page.reload()
             status()

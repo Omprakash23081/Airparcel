@@ -1,4 +1,4 @@
-const CACHE='airparcel-shell-7'
+const CACHE='airparcel-shell-8'
 const base=new URL('./',self.location).pathname
 const shell=['','app.js','devices.js','manifest.webmanifest','airparcel-192.png','airparcel-512.png','pair-input.js','pair-sound.js','offline.js','qr.js','jsQR.js','style.css','icon.svg','phone-to-computer','send-large-videos'].map(p=>base+p)
 self.addEventListener('install',event=>event.waitUntil((async()=>{
