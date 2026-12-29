@@ -84,6 +84,7 @@ const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const lines=s=>String(s||'').split('\n').map(x=>x.trim()).filter(Boolean)
 
 const TEMPLATES=[
+  {id:'campus',name:'Campus',tag:'Single column',desc:'Centered name, fine rules and serif type for a detailed student CV.'},
   {id:'classic',name:'Meridian',tag:'Single column',desc:'Navy headings and clean rules for internships and first jobs.'},
   {id:'sidebar',name:'Harbor',tag:'Two columns',desc:'A dark contact panel beside your work and projects.'},
   {id:'minimal',name:'Editorial',tag:'Single column',desc:'Centered serif type with quiet, balanced spacing.'},
@@ -157,8 +158,106 @@ function buildResumeHTML(data,tpl){
       <div class="r-main">${summaryHtml}${expHtml}${projHtml}</div>
     `
   }
+  if(tpl==='campus')return headerHtml+summaryHtml+skillsHtml+eduHtml+projHtml+achHtml+expHtml
   if(tpl==='academic')return headerHtml+eduHtml+summaryHtml+projHtml+expHtml+achHtml+skillsHtml
   return headerHtml+summaryHtml+expHtml+projHtml+eduHtml+skillsHtml+achHtml
+}
+
+// Measure real, unpaginated content at the same width and font sizes as print.
+const styleFields=['fontPt','leading','space']
+let currentFormat
+function setFormat(sheet,format,base){
+  sheet.style.setProperty('--type',format.fontPt*4/(3*base))
+  sheet.style.setProperty('--leading',format.leading)
+  sheet.style.setProperty('--space',format.space/100)
+  if(format.ink){
+    sheet.style.color=format.ink
+    sheet.style.setProperty('--ink',format.ink)
+    sheet.classList.add('custom-ink')
+  }
+  if(format.accent){
+    sheet.style.setProperty('--accent',format.accent)
+    sheet.style.setProperty('--line',format.accent)
+  }
+}
+function layout(data,tpl,source){
+  const probe=source.cloneNode(true)
+  probe.className='paper probe tpl-'+tpl
+  $('measure').append(probe)
+  const computed=getComputedStyle(probe)
+  const base=parseFloat(computed.fontSize)
+  const options=data.format||{}
+  const format={ink:options.ink,accent:options.accent}
+  const colors={
+    ink:computed.getPropertyValue('--ink').trim(),
+    accent:computed.getPropertyValue('--accent').trim()
+  }
+  if(options.manual){
+    for(const key of styleFields)format[key]=options[key]
+  }else{
+    // Increase text and whitespace together until the last line approaches
+    // the bottom margin. Keep a readable minimum even for very long drafts.
+    const sizeAt=step=>({
+      fontPt:Math.round((9+step*.05)*4)/4,
+      leading:Math.round((1.12+step*.005)*100)/100,
+      space:50+step
+    })
+    let low=0,high=100
+    while(low<high){
+      const mid=Math.ceil((low+high)/2)
+      setFormat(probe,sizeAt(mid),base)
+      if(probe.offsetHeight<=pageHeight-2)low=mid
+      else high=mid-1
+    }
+    Object.assign(format,sizeAt(low))
+    // A wrapped line can leave a gap. Use it for more space between sections.
+    let gap=format.space,limit=Math.min(200,gap+45)
+    while(gap<limit){
+      const mid=Math.ceil((gap+limit)/2)
+      probe.style.setProperty('--space',mid/100)
+      if(probe.offsetHeight<=pageHeight-2)gap=mid
+      else limit=mid-1
+    }
+    format.space=gap
+  }
+  probe.remove()
+  return {format,base,colors}
+}
+function displayFormat({format,colors}){
+  currentFormat=format
+  for(const key of styleFields)$(key).value=format[key]
+  $('fontValue').textContent=format.fontPt+' pt'
+  $('lineValue').textContent=format.leading.toFixed(2)
+  $('spaceValue').textContent=format.space+'%'
+  for(const key of ['ink','accent']){
+    let value=format[key]||colors[key]
+    if(value.length===4)value='#'+[...value.slice(1)].map(c=>c+c).join('')
+    $(key).value=value
+  }
+}
+for(const key of [...styleFields,'ink','accent']){
+  $(key).oninput=()=>{
+    if(styleFields.includes(key)){
+      state.format={...currentFormat,...state.format,manual:true}
+      for(const field of styleFields)state.format[field]=Number($(field).value)
+    }else state.format={...state.format,[key]:$(key).value}
+    persist()
+    schedulePreview()
+  }
+}
+$('autoFit').onclick=()=>{
+  state.format={ink:state.format?.ink,accent:state.format?.accent}
+  persist()
+  renderPreview()
+  views[0].zoom=0
+  views[0].whole=true
+  fitPreview()
+  $('deskView').scrollTo(0,0)
+}
+$('resetStyle').onclick=()=>{
+  delete state.format
+  persist()
+  renderPreview()
 }
 
 // Lay out at print size before scaling. Screen zoom never changes page breaks.
@@ -167,10 +266,13 @@ function compose(data,tpl,firstOnly=false){
   const stage=$('measure')
   const source=document.createElement('div')
   source.innerHTML=buildResumeHTML(data,tpl)
+  const settings=layout(data,tpl,source)
+  if(!firstOnly)displayFormat(settings)
   const split=source.querySelector('.r-side')
   function page(){
     const sheet=document.createElement('article')
     sheet.className='paper tpl-'+tpl
+    setFormat(sheet,settings.format,settings.base)
     if(split){
       for(const column of source.querySelectorAll('.r-side,.r-main')){
         sheet.append(column.cloneNode(false))
@@ -259,9 +361,12 @@ function fitPreview(){
     const {box,pages,controls}=view
     if(!box.clientWidth)continue
     const fit=Math.min(1.15,(box.clientWidth-24)/pageWidth)
-    const factor=view.zoom||fit
+    const factor=view.zoom||(view.whole?Math.min(fit,Math.max(.12,(box.clientHeight-24)/pageHeight)):fit)
     view.factor=factor
     for(const frame of pages.children)scalePage(frame,factor)
+    const fitButton=controls.querySelector('[data-step="0"]')
+    fitButton.title=view.whole?'Fit preview to width':'Show full A4 page'
+    fitButton.textContent=view.whole?'Width':'Page'
     controls.querySelector('output').textContent=Math.round(factor*100)+'%'
     controls.firstElementChild.disabled=factor<=0.25
     controls.querySelector('[data-step="1"]').disabled=factor>=2
@@ -271,15 +376,16 @@ function fitPreview(){
   }
 }
 for(const view of views){
-  view.controls.innerHTML='<button data-step="-1" aria-label="Zoom out">−</button><output></output><button data-step="1" aria-label="Zoom in">+</button><button data-step="0" title="Fit to width">Fit</button>'
+  view.controls.innerHTML='<button data-step="-1" aria-label="Zoom out">−</button><output></output><button data-step="1" aria-label="Zoom in">+</button><button data-step="0" title="Fit preview to width">Fit</button>'
   view.controls.onclick=e=>{
     if(!e.target.matches('button'))return
     const step=Number(e.target.dataset.step)
     const box=view.box
     const top=box.scrollTop/view.factor
+    view.whole=!step&&!view.whole
     view.zoom=step?Math.max(.25,Math.min(2,Math.round((view.factor+step*.15)*100)/100)):0
     fitPreview()
-    box.scrollTop=top*view.factor
+    box.scrollTop=step?top*view.factor:0
   }
 }
 const observer=new ResizeObserver(fitPreview)
@@ -289,6 +395,11 @@ function renderPreview(){
   const tpl=TEMPLATES.find(t=>t.id===state.template)||TEMPLATES[0]
   const sheets=compose(state,tpl.id)
   $('paper').replaceChildren(...sheets)
+  const auto=!state.format?.manual
+  const single=sheets.length===1&&Number(sheets[0].dataset.height)<=pageHeight
+  $('autoFit').setAttribute('aria-pressed',String(auto&&single))
+  $('fitStatus').textContent=single?(auto?'A4 · Auto fit on':'A4 · 1 page'):
+    (auto?'Too long for one page at readable size. Try Compact or shorten the text.':'More than one page. Try auto fit.')
   $('layoutName').textContent=tpl.name+' ▾'
   $('pageInfo').textContent=sheets.some(frame=>Number(frame.dataset.height)>pageHeight)
     ?'A4 · Long content':'A4 · '+sheets.length+(sheets.length===1?' page':' pages')
@@ -423,7 +534,7 @@ $('addExp').onclick=()=>{state.experience.push({role:'',company:'',dates:'',bull
 
 function replaceResume(create,message){
   if(!confirm(message))return
-  state={...create(),template:state.template}
+  state={...create(),template:state.template,format:state.format}
   persist()
   syncAll()
 }
@@ -445,6 +556,8 @@ function readMode(on){
 }
 $('readBtn').onclick=()=>readMode($('reading').hidden)
 $('previewBtn').onclick=()=>{
+  views[1].whole=false
+  views[1].zoom=0
   readMode(false)
   renderPreview()
   $('modalPaper').replaceChildren(...Array.from($('paper').children,p=>p.cloneNode(true)))

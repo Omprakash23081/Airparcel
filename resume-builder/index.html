@@ -38,6 +38,7 @@
   </header>
 
   <nav id="sectionTabs" class="section-tabs no-print" aria-label="Resume sections">
+    <button type="button" class="sec-tab" data-sec="format">Page style</button>
     <button type="button" class="sec-tab active" data-sec="personal">Personal</button>
     <button type="button" class="sec-tab" data-sec="summary">Summary</button>
     <button type="button" class="sec-tab" data-sec="education">Education</button>
@@ -49,6 +50,31 @@
 
   <main class="workspace">
     <section class="editor no-print" aria-label="Resume editor">
+      <div class="card format" data-sec="format">
+        <div class="card-head">
+          <h2>Page style</h2>
+          <button id="resetStyle" class="btn-ghost" type="button">Reset style</button>
+        </div>
+        <div class="format-grid">
+          <label>Font size <output for="fontPt" id="fontValue"></output>
+            <input type="range" id="fontPt" min="9" max="16" step="0.25">
+          </label>
+          <label>Line spacing <output for="leading" id="lineValue"></output>
+            <input type="range" id="leading" min="1.05" max="1.8" step="0.01">
+          </label>
+          <label>Section spacing <output for="space" id="spaceValue"></output>
+            <input type="range" id="space" min="40" max="200" step="1">
+          </label>
+          <div class="colors">
+            <label><input id="ink" type="color">Text</label>
+            <label><input id="accent" type="color">Accent</label>
+          </div>
+        </div>
+        <div class="fit-row">
+          <button id="autoFit" type="button" class="btn-primary">Fit to one page</button>
+          <span role="status" id="fitStatus"></span>
+        </div>
+      </div>
       <div class="card active-sec" data-sec="personal">
         <h2>Personal details</h2>
         <div class="grid-2">

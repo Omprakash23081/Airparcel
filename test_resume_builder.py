@@ -23,12 +23,37 @@ with sync_playwright() as pw:
             "els => els.every(e => e.scrollWidth <= 794 && e.scrollHeight <= 1123)")
         return count
 
-    for i in range(9):
+    tab.set_viewport_size({"width": 360, "height": 760})
+    tab.click('button[data-sec="format"]')
+    for key, value in dict(fontPt='16', leading='1.8', space='200', ink='#792020', accent='#0a7951').items():
+        tab.fill('#' + key, value)
+    tab.reload()
+    tab.click('button[data-sec="format"]')
+    assert tab.input_value('#fontPt') == '16'
+    assert tab.input_value('#space') == '200'
+    assert tab.input_value('#leading') == '1.8'
+    assert check_pdf() > 1
+    before = tab.text_content('#paper')
+    tab.click('#autoFit')
+    assert check_pdf() == 1
+    assert tab.locator('#paper h1').evaluate('e=>getComputedStyle(e).color') == 'rgb(121, 32, 32)'
+    assert tab.locator('#paper h3').first.evaluate('e=>getComputedStyle(e).color') == 'rgb(10, 121, 81)'
+    assert 'Campus Notes Search' in before and 'Campus Notes Search' in tab.text_content('#paper')
+    tab.click('#resetStyle')
+    assert tab.input_value('#accent') != '#0a7951'
+    tab.set_viewport_size({"width": 1366, "height": 740})
+    print('Mobile formatting, restore, fit, colors and reset passed')
+    for i in range(10):
         tab.click("#templatesBtn")
         tab.locator(".tpl-card").nth(i).click()
         assert tab.text_content("#paper h1") == "Test User", i
         assert check_pdf() == 1
-    print("Nine A4 layouts and draft retention passed")
+        assert tab.locator("#paper .paper").evaluate("""p=>{
+          const rect=p.getBoundingClientRect()
+          const end=Math.max(...Array.from(p.querySelectorAll('.r-section'),e=>e.getBoundingClientRect().bottom))
+          return (end-rect.top)/rect.height > .85
+        }"""), i
+    print("Ten A4 layouts and draft retention passed")
     tab.click("#templatesBtn")
     tab.get_by_role("button", name="Two columns", exact=True).click()
     assert tab.locator(".tpl-card:visible").count() == 4
@@ -37,6 +62,7 @@ with sync_playwright() as pw:
     tab.wait_for_selector("#paper .sheet:nth-child(2)")
     assert check_pdf() > 1
     assert "Award number 74" in tab.inner_text("#paper")
+    assert "Too long" in tab.inner_text("#fitStatus")
     tab.click("#templatesBtn")
     tab.locator(".tpl-card").first.click()
     assert check_pdf() > 1
@@ -49,6 +75,7 @@ with sync_playwright() as pw:
         tab.click("#fullZoom [data-step='1']")
         assert tab.locator("#modalPaperWrap").evaluate("e=>e.scrollWidth>e.clientWidth")
         tab.click("#fullZoom [data-step='0']")
+        assert tab.locator('#modalPaper .sheet').first.evaluate('e=>e.offsetHeight <= e.closest(".viewport").clientHeight')
         tab.click("#readBtn")
         assert "Award number 74" in tab.inner_text("#reading")
         tab.click("#readBtn")
