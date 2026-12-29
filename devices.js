@@ -88,6 +88,7 @@ function showDevices(){
   const menu=$('devices')
   menu.hidden=!list.length&&!link&&!recovery
   if(menu.hidden)menu.open=false
+  else if((link||recovery)&&matchMedia('(max-width:740px)').matches)menu.open=true
   $('connection').hidden=!link&&!recovery
   menu.dataset.state=recovery?'retry':link?'online':'offline'
   if(!link&&!recovery)$('connectionState').textContent='Disconnected'
@@ -144,7 +145,7 @@ function finishTrust(link){
       remember(link.ticket)
       deviceMessage('Saved for automatic reconnect.')
       $('connectionState').textContent='Connected to '+saved.name
-      $('devices').open=false
+      $('devices').open=matchMedia('(max-width:740px)').matches
     }
   }
   showDevices()

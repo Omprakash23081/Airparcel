@@ -99,10 +99,12 @@ with sync_playwright() as p:
     page.goto(url+'/#'+code)
     assert page.input_value('#receiving textarea')=='mobile QR'
     assert page.is_visible('#receivePanel')
+    assert page.locator('#devices').evaluate('el=>el.open')
+    assert page.is_visible('#disconnect')
     print('Mobile panels, draft, partial code, desktop resize and QR auto-receive passed')
     page.tap('#sendTab')
     page.tap('#files')
-    assert page.evaluate('document.querySelector("#devices").getBoundingClientRect().top > document.querySelector("#panels").getBoundingClientRect().bottom')
+    assert page.evaluate('document.querySelector("#devices").getBoundingClientRect().top < document.querySelector("#direction").getBoundingClientRect().top')
     with page.expect_file_chooser() as other:
         page.tap('#otherFiles')
     assert other.value.element.get_attribute('accept') is None
@@ -118,7 +120,7 @@ with sync_playwright() as p:
         page.locator('#sentStatus').wait_for()
         assert page.is_visible('#drop') and not page.is_visible('#sending')
         assert page.evaluate('files.length===0&&!document.querySelector("#mediaPicker").value')
-        assert page.evaluate('document.querySelector("#generate").getBoundingClientRect().top-document.querySelector("#drop").getBoundingClientRect().bottom<=48')
-        assert page.locator('#sendPanel').bounding_box()['height']<385
+        assert page.evaluate('document.querySelector("#generate").getBoundingClientRect().top-document.querySelector("#drop").getBoundingClientRect().bottom<=54')
+        assert page.locator('#sendPanel').bounding_box()['height']<410
     print('Mobile media and general file pickers, automatic reset and repeat send passed')
     browser.close()

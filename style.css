@@ -58,6 +58,7 @@ h2 svg{height:40px;width:40px;padding:9px;border-radius:13px;color:var(--purple)
 #drop{flex-direction:column;gap:4px;padding:10px;font-weight:400}
 #drop:hover,#drop.over{background:var(--drop-hover);border-color:var(--purple)}
 .art{width:134px;height:80px;stroke:none;margin-bottom:5px;filter:drop-shadow(0 5px 5px #5848c01a)}
+.mobile-art{display:none}
 small{font-size:13px}
 #choose{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 textarea,input{display:block;padding:16px;resize:none}
@@ -239,6 +240,7 @@ dialog summary{color:var(--link);font-size:15px}
 #devices,#deviceMessage,#shareStatus{display:block;margin:0 auto 14px;font-size:14px;color:var(--muted-strong);line-height:1.5}
 #devices{background:var(--conn-bg);border-radius:14px;padding:10px 16px;text-align:left}
 #devices summary{cursor:pointer;font-weight:600}
+#devices .device-icon{display:none}
 #deviceRows>div{display:flex;gap:12px;align-items:center;padding-top:8px}
 #deviceRows strong{flex:1;overflow-wrap:anywhere}
 #deviceRows button,#trust{font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:10px;padding:6px 10px;cursor:pointer}
@@ -291,3 +293,74 @@ dialog summary{color:var(--link);font-size:15px}
 #recentFiles{text-align:center;padding:6px 0;border:0;font-size:14px;color:var(--link)}
 #downloadLinks a{overflow-wrap:anywhere;padding:8px 0}
 #receivePanel:has(#receiving:not([hidden])) #recentFiles{display:none}
+
+@media(max-width:740px){
+  /* Header (70px) and main's top margin (8px) precede this screen. */
+  .transferHome{display:flex;flex-direction:column;min-height:calc(100svh - 78px);padding-bottom:max(10px,env(safe-area-inset-bottom))}
+  .transferHome::before{content:'';flex:1 0 0;max-height:54px}
+  .transferHome #direction,.transferHome #devices{width:100%}
+  .transferHome #ready{margin-top:auto;padding-top:16px}
+}
+
+@media(max-width:740px){
+  :root{
+    --text:#17213d;--purple:#205be3;--primary-bg:#225ff0;--primary-hover:#174ccc;--gray:#59647d;--muted:#59647d;--muted-strong:#273452;
+    --bg:#f3f7ff;--bg-glow:#dceaff;--surface:#fff;--surface-2:#edf3ff;--border:#dce5f5;--border-dashed:#9ebcf9;
+    --card-shadow:0 8px 24px rgba(43,85,159,.07),0 2px 5px rgba(43,85,159,.04);--purple-soft:#eaf1ff;
+    --switch-active:#eaf1ff;--switch-shadow:0 1px 5px rgba(37,99,235,.12);
+    --input-bg:#f3f8ff;--input-bg-alt:#fbfbfe;--input-border:#d6e2f8;--drop-hover:#eaf1ff;
+    --link:#205be3;--divider:#dce5f5;--dir-bg:#fff;--dir-border:#dce5f5;--dir-drag:#d9e7ff;--dir-drag-text:#1d4ed8;
+  }
+  :root[data-theme=dark]{
+    --text:#eef4ff;--purple:#88b7ff;--gray:#a6b5cd;--muted:#a6b5cd;--muted-strong:#e0eaff;
+    --bg:#080d19;--bg-glow:#13274a;--surface:#111a2b;--surface-2:#19253a;--border:#23334c;--border-dashed:#39557f;
+    --card-shadow:0 12px 35px rgba(3,8,21,.2);--purple-soft:#172b4c;
+    --switch-active:#19253a;--switch-shadow:0 2px 6px rgba(0,0,0,.28);
+    --input-bg:#0e182b;--input-bg-alt:#0c192c;--input-border:#23334c;--drop-hover:#14233a;
+    --link:#91bcff;--divider:#23334c;--dir-bg:#111a2b;--dir-border:#23334c;--dir-drag:#244778;--dir-drag-text:#eef4ff;
+  }
+  header,main{width:min(91%,460px);padding-inline:0}
+  header{padding-block:18px 20px}
+  main{margin-top:0}
+  .header-actions{gap:8px}
+  #themeToggle,#help{width:40px;min-width:40px;height:40px;min-height:40px;padding:0;border:1px solid var(--border);border-radius:50%;background:var(--surface)}
+  #devices,#devices[data-state=online],#devices[data-state=offline]{order:1;margin:0 auto 16px;padding:0 15px;background:linear-gradient(105deg,var(--bg-glow),var(--surface));border:1px solid var(--border);border-radius:20px;color:var(--text)}
+  #devices summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;gap:2px 13px;min-height:0;padding:15px 0;white-space:normal}
+  #devices .device-icon{display:block;grid-column:1;grid-row:1/3;width:46px;height:46px;padding:10px;color:#fff;background:var(--primary-bg);border-radius:14px;box-shadow:inset 0 1px 2px #ffffff55}
+  #devices .device-title{grid-column:2;grid-row:1;align-self:end;font-size:16px;letter-spacing:-.35px}
+  #connectionState{grid-column:2;grid-row:2;width:auto;margin:0;align-self:start;overflow:visible;text-overflow:clip;white-space:normal;line-height:1.4;color:var(--muted)}
+  #devices[data-state=online] #connectionState{color:var(--paired-text)}
+  #devices summary:after{grid-column:3;grid-row:1/3;align-self:center;justify-self:end;margin-right:6px;color:var(--gray)}
+  #devices[open]{padding-bottom:12px}
+  .transferHome::before{display:none}
+  .transferHome #direction{order:2}
+  .transferHome #panels{order:3}
+  .transferHome #deviceMessage{order:4}
+  .transferHome>footer{order:5}
+  .transferHome>#installHint{order:6}
+  .transferHome>#ready{order:7}
+  #panels[data-direction] section{padding:15px;border-radius:22px}
+  #direction{background:var(--surface);border-color:var(--border);padding:5px;margin:0 auto 14px}
+  #direction:before{inset:5px auto 5px 5px;width:calc(50% - 5px);background:var(--primary-bg);box-shadow:0 3px 8px #5138bb33}
+  #direction button{height:42px;color:var(--gray)}
+  #direction button[aria-pressed=true]{color:#fff}
+  #panels[data-direction] #compose :is(#drop,textarea){height:clamp(176px,25svh,220px)}
+  #panels[data-direction] #compose #drop{border:1.5px dashed var(--border-dashed);border-radius:18px;background:radial-gradient(ellipse at 50% 30%,var(--bg-glow),transparent 76%),var(--input-bg)}
+  #panels[data-direction] .art{height:96px;width:158px;filter:drop-shadow(0 8px 12px rgba(16,79,223,.22))}
+  #panels[data-direction] .desktop-art{display:block}
+  #panels[data-direction] .mobile-art{display:none}
+  #choose{font-size:18px;letter-spacing:-.45px}
+  #choose span{color:var(--purple)}
+  #detail{font-size:13px;color:var(--gray)}
+  .primary{border-radius:15px;background:linear-gradient(110deg,#307fff,#2959ed);box-shadow:inset 0 1px 1px #ffffff40,0 5px 15px #1857ed22}
+  .primary:hover{background:#1858db}
+  #panels[data-direction] .switch{background:none;padding:0;gap:9px}
+  #panels[data-direction] .switch button{height:42px;border:1px solid var(--border);background:var(--surface)}
+  #panels[data-direction] .switch button[aria-pressed=true]{background:var(--switch-active);color:var(--purple);border-color:var(--border-dashed);box-shadow:none}
+  #otherFiles{min-height:50px;font-size:14px}
+  #generate{height:52px;font-size:17px}
+  #panels[data-direction] #compose #drop:has(+#otherFiles:not([hidden])){margin-bottom:0}
+  main footer{margin-top:22px;font-size:11px}
+  footer span{gap:6px}
+  #ready{margin-top:16px}
+}
