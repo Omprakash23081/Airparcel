@@ -1,4 +1,4 @@
-import os
+import os,time
 from tempfile import TemporaryDirectory
 from playwright.sync_api import sync_playwright
 
@@ -72,10 +72,36 @@ with TemporaryDirectory() as root, sync_playwright() as p:
     assert a.get_attribute('#devices','data-state')=='online'
     a.click('#disconnect')
     for page in (a,b):page.locator('#devices[data-state=offline]').wait_for()
-    a.get_by_role('button',name='Forget',exact=True).click()
     b.click('#devices summary')
+    for initiator in (b,a):
+        for page in (a,b):
+            wait(page,'!!listener && !recovery && !paired')
+        # Simulate a STUN server that never finishes gathering on this LAN.
+        if os.getenv('SLOW_ICE'):
+            for page in (a,b):
+                page.evaluate("""()=>{
+                  Object.defineProperty(RTCPeerConnection.prototype,'iceGatheringState',
+                    {configurable:true,get:()=> 'gathering'})
+                }""")
+        started=time.monotonic()
+        initiator.get_by_role('button',name='Connect',exact=True).click()
+        for page in (a,b):
+            wait(page,'paired?.ticket.trusted')
+            assert page.get_attribute('#devices','data-state')=='online'
+        elapsed=time.monotonic()-started
+        print('Reconnect time %.2fs' % elapsed)
+        receiver = b if initiator == a else a
+        initiator.click('#textTab')
+        initiator.fill('#note','after one click')
+        initiator.click('#generate')
+        assert receiver.input_value('#receiving textarea')=='after one click'
+        receiver.get_by_role('button',name='Close text').click()
+        initiator.click('#disconnect')
+        for page in (a,b):page.locator('#devices[data-state=offline]').wait_for()
+    print('One-click reconnect from either saved device passed')
+    a.get_by_role('button',name='Forget',exact=True).click()
     b.get_by_role('button',name='Forget',exact=True).click()
     for page in (a,b):
-        wait(page,'!paired&&!savedDevices().length')
+        wait(page,'!listener&&!paired&&!savedDevices().length')
         page.context.close()
     print('Return transfer and forget passed')

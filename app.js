@@ -300,6 +300,7 @@ function delay(ms,signal){
 }
 async function restoreLink(ticket){
   if(!ticket || recovery || paired || pairing)return
+  stopListening()
   remember(ticket)
   const job=recovery=new AbortController()
   const {signal}=job
@@ -324,6 +325,9 @@ async function restoreLink(ticket){
     if(!response.ok)throw Error('Waiting for the other tab')
     return response.json()
   }
+  // Do not wait for an unreachable STUN server on a working LAN.
+  // After a failed short negotiation retry with the full discovery budget.
+  let quick=true
   try{
     while(!signal.aborted && ticket.until>Date.now()){
       $('connectionState').textContent=offline&&!localSite?'Waiting for internet to reconnect…':'Reconnecting to your device…'
@@ -333,12 +337,18 @@ async function restoreLink(ticket){
         continue
       }
       const peer=new RTCPeerConnection({iceServers:ticket.lan?[]:[{urls:'stun:stun.l.google.com:19302'}]})
-      let channel
+      let channel,shortened=false,negotiated=false
       const close=()=>peer.close()
       signal.addEventListener('abort',close,{once:true})
       const description=async type=>{
         await peer.setLocalDescription(type==='offer'?await peer.createOffer():await peer.createAnswer())
-        for(let i=0;i<40 && peer.iceGatheringState!=='complete'&&!signal.aborted;i++)await delay(100,signal)
+        for(let i=0;i<80 && peer.iceGatheringState!=='complete'&&!signal.aborted;i++){
+          if(quick&&i>=7&&/^a=candidate:\S+ \d+ udp .* typ host\b/im.test(peer.localDescription.sdp)){
+            shortened=true
+            break
+          }
+          await delay(50,signal)
+        }
         const sdp=peer.localDescription.sdp
         return ticket.lan?localDescription(sdp):sdp
       }
@@ -357,7 +367,12 @@ async function restoreLink(ticket){
           await remote('offer',offer.sdp)
           await exchange('answer',await description('answer'),offer.round)
         }
-        for(let i=0;i<120&&!signal.aborted&&channel?.readyState!=='open';i++)await delay(100,signal)
+        negotiated=true
+        const limit=shortened?60:240
+        for(let i=0;i<limit&&!signal.aborted&&channel?.readyState!=='open';i++){
+          if(peer.connectionState==='failed'||channel?.readyState==='closed')break
+          await delay(50,signal)
+        }
         if(!signal.aborted && channel?.readyState==='open'){
           signal.removeEventListener('abort',close)
           recovery=null
@@ -368,7 +383,9 @@ async function restoreLink(ticket){
       }catch{}
       signal.removeEventListener('abort',close)
       peer.close()
-      await delay(1800,signal)
+      const fallback=quick&&shortened&&negotiated
+      if(fallback)quick=false
+      await delay(fallback?250:1000,signal)
     }
   }finally{
     clearTimeout(expiry)
@@ -461,8 +478,10 @@ function disconnect(link,reason='manual'){
   if(reason==='reload')return
   checkNetwork()
   if(ticket)restoreLink(ticket)
+  else if(reason==='manual'||reason==='remote')listenForPeer(link.ticket)
 }
 window.addEventListener('pagehide',()=>{
+  stopListening()
   disconnect(paired,'reload')
   if(recovery){
     const saved=savedTicket()
@@ -482,6 +501,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
     return
   }
   if(!session){
+    stopListening()
     pairing=items?'compose':'join'
     showDevices()
   }
@@ -996,7 +1016,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
     wire(c)
   }
   function newPeer(){
-    const peer=new RTCPeerConnection({iceServers:lan?[]:[{urls:'stun:stun.l.google.com:19302'}]})
+    const peer=new RTCPeerConnection({iceCandidatePoolSize:lan?0:1,iceServers:lan?[]:[{urls:'stun:stun.l.google.com:19302'}]})
     peer.onconnectionstatechange=()=>{
       if(peer!==pc)return
       if(peer.connectionState==='failed')fail()

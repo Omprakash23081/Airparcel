@@ -45,7 +45,7 @@ Camera frames and microphone input are processed locally. The service worker cac
 
 ### Remember your own devices
 
-Once connected, open **My devices → Remember device** and select **Accept & remember** on the other screen. Name the other device on each screen. Each browser stores a shared pairing secret locally. Open Airparcel online in the same browsers to reconnect to the last saved device, even after a restart. **My devices** lets you connect to another saved peer or **Forget** one. Only save private devices. A connected peer can send files without another approval. Disconnect ends the session and leaves saved devices intact.
+Once connected, open **My devices → Remember device** and select **Accept & remember** on the other screen. Name the other device on each screen. Each browser stores a shared pairing secret locally. Open Airparcel online in the same browsers to reconnect to the last saved device, even after a restart. **My devices** lets you connect to another saved peer or **Forget** one. Only save private devices. A connected peer can send files without another approval. Disconnect ends the session and leaves saved devices intact. If both pages remain open and online, select **Connect** on either device to reconnect. The disconnected pages listen for a request from that pair through the pairing service. **Forget** removes the saved pairing and stops listening.
 
 ### Android Gallery
 

@@ -131,7 +131,10 @@ footer i{display:none}
 form{min-height:280px}
 header{padding:14px 4%}
 .brand{font-size:21px}
-#help{font-size:13px;gap:5px}
+#help span{display:none}
+#help,#themeToggle{min-width:42px;min-height:42px}
+#help svg{width:20px;height:20px}
+.header-actions{gap:2px}
 }
 
 a{color:var(--link);text-underline-offset:3px}
@@ -253,8 +256,8 @@ dialog summary{color:var(--link);font-size:15px}
 .moreHelp .guides{margin:16px 0}
 @media(max-width:740px){
   main>.lead{display:none}
-  main>h1{margin:0 auto 16px;font-size:clamp(26px,8vw,32px)}
-  .paired main>h1{display:none}
+  .shareTitle{display:none}
+  #installApp{margin:0 auto 12px}
   #disconnect{font-size:13px}
   #panels[data-direction] section{padding:14px}
   #direction{margin-bottom:10px}
@@ -270,7 +273,8 @@ dialog summary{color:var(--link);font-size:15px}
 #invite button{min-height:42px;padding:0 10px;font-size:14px;color:var(--muted)}
 #invite #acceptTrust{background:var(--primary-bg);color:white;border-radius:12px}
 
-#devices{border:1px solid transparent;padding:0 14px}
+#devices{margin:16px auto 0;border:1px solid transparent;padding:0 14px}
+#deviceMessage{margin:8px auto 0}
 #devices[data-state=online]{background:var(--paired-bg);color:var(--paired-text)}
 #devices[data-state=offline]{color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,var(--surface))}
 #devices summary{display:flex;align-items:center;gap:8px;min-height:46px;list-style:none;white-space:nowrap}

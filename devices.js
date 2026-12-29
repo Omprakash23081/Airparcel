@@ -22,6 +22,41 @@ function deviceMessage(message){
   $('deviceMessage').textContent=message
   $('deviceMessage').hidden=!message
 }
+// After Disconnect, stay idle until the saved peer explicitly starts a handshake.
+// A notification only wakes the usual authenticated SDP exchange.
+let listener
+function stopListening(){
+  listener?.abort()
+  listener=null
+}
+async function listenForPeer(ticket){
+  stopListening()
+  if(!ticket?.trusted||!savedDevice(ticket.token))return
+  const job=listener=new AbortController()
+  const {signal}=job
+  const {token,caller}=ticket
+  job.token=token
+  const body=JSON.stringify({token,step:'listen',side:caller?'offer':'wait'})
+  while(!signal.aborted&&!paired&&!pairing&&!recovery&&savedDevice(token)){
+    let backoff=3000
+    if(navigator.onLine||localSite){
+      try{
+        const response=await fetch('resume',{method:'POST',signal,headers:{'Content-Type':'application/json'},body})
+        if(response.ok){
+          const {requested}=await response.json()
+          if(signal.aborted)return
+          const device=savedDevice(token)
+          if(requested&&device&&!paired&&!pairing&&!recovery){
+            reconnectDevice(device)
+            return
+          }
+          backoff=250
+        }
+      }catch{}
+    }
+    await delay(backoff,signal)
+  }
+}
 function reconnectDevice(device){
   if(paired||pairing||recovery&&!recovery.passive||!savedDevice(device.token))return
   if(recovery)cancelRecovery()
@@ -31,6 +66,7 @@ function reconnectDevice(device){
 }
 function forgetDevice(token,remote=false){
   if(!writeDevices(savedDevices().filter(d=>d.token!==token)))return
+  if(listener?.token===token)stopListening()
   if(savedTicket()?.token===token)remember(null)
   if(recovery?.token===token)cancelRecovery()
   if(paired?.ticket?.token===token){
@@ -175,6 +211,7 @@ function initDevices(){
   showDevices()
   addEventListener('storage',event=>{
     if(event.key!==null&&event.key!==deviceStore)return
+    if(listener&&!savedDevice(listener.token))stopListening()
     if(paired?.ticket?.trusted&&!savedDevice(paired.ticket.token))disconnect(paired)
     if(recovery?.trusted&&!savedDevice(recovery.token))cancelRecovery()
     showDevices()

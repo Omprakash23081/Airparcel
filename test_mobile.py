@@ -10,6 +10,10 @@ with sync_playwright() as p:
     page.goto(url,timeout=60000)
     for width in [320,390,740,375]:
         page.set_viewport_size({'width':width,'height':812})
+        assert not page.is_visible('main>h1')
+        assert page.is_visible('.brand')
+        assert page.is_visible('#help svg') and not page.is_visible('#help span')
+        assert page.get_by_role('button',name='How it works').is_visible()
         for direction in ['receive','send']:
             page.tap('#'+direction+'Tab')
             page.wait_for_timeout(300)
@@ -83,6 +87,7 @@ with sync_playwright() as p:
     page.tap('#sendTab')
     page.set_viewport_size({'width':1200,'height':800})
     assert not page.is_visible('#direction')
+    assert page.is_visible('main>h1') and page.is_visible('#help span')
     assert page.locator('.cards section:visible').count()==2
     page.set_viewport_size({'width':375,'height':812})
     sender=browser.new_page()
@@ -97,6 +102,7 @@ with sync_playwright() as p:
     print('Mobile panels, draft, partial code, desktop resize and QR auto-receive passed')
     page.tap('#sendTab')
     page.tap('#files')
+    assert page.evaluate('document.querySelector("#devices").getBoundingClientRect().top > document.querySelector("#panels").getBoundingClientRect().bottom')
     with page.expect_file_chooser() as other:
         page.tap('#otherFiles')
     assert other.value.element.get_attribute('accept') is None
