@@ -96,6 +96,17 @@ const TEMPLATES=[
   {id:'compact',name:'Compact',tag:'Single column',desc:'Tighter spacing for more projects and experience.'}
 ]
 
+const builtins=['summary','experience','projects','education','skills','achievements']
+const twoColumns=tpl=>['sidebar','executive','deedy','altacv'].includes(tpl)
+function sectionOrder(data,tpl=data.template){
+  const defaults=tpl==='campus'?['summary','skills','education','projects','achievements','experience']:
+    tpl==='academic'?['education','summary','projects','experience','achievements','skills']:
+    twoColumns(tpl)?['summary','experience','projects','skills','education','achievements']:builtins
+  const keys=[...defaults,...(data.custom||[]).map(item=>item.id)]
+  return [...new Set([...(data.order||[]),...keys])].filter(key=>keys.includes(key))
+}
+const sideKeys=data=>data.sidebar||['skills','education','achievements']
+
 function buildResumeHTML(data,tpl){
   const details=[data.email,data.phone,data.location].map(x=>x.trim()).filter(Boolean)
   const links=data.links.split(/[·|]/).map(x=>x.trim()).filter(Boolean)
@@ -142,25 +153,23 @@ function buildResumeHTML(data,tpl){
     </div>`).join('')}</div>`:''
   const achHtml=ach.length?`<div class="r-section"><h3>Achievements & Certifications</h3><ul>${ach.map(a=>`<li>${esc(a)}</li>`).join('')}</ul></div>`:''
 
-  if(tpl==='altacv'){
-    const contactSide=contact.length?`<div class="r-section"><h3>Contact</h3><div class="r-contact">${contactHTML}</div></div>`:''
-    return `
-      ${headerHtml}
-      <div class="r-main">${summaryHtml}${expHtml}${projHtml}</div>
-      <div class="r-side">${contactSide}${skillsHtml}${eduHtml}${achHtml}</div>
-    `
+  const sections=new Map(Object.entries({
+    summary:summaryHtml,education:eduHtml,skills:skillsHtml,projects:projHtml,
+    experience:expHtml,achievements:achHtml
+  }))
+  for(const item of data.custom||[]){
+    const entries=lines(item.text)
+    if(!entries.length)continue
+    const title=esc(item.title.trim()||'Additional information')
+    sections.set(item.id,`<div class="r-section"><h3>${title}</h3><ul>${entries.map(line=>`<li>${esc(line)}</li>`).join('')}</ul></div>`)
   }
-  if(tpl==='sidebar'||tpl==='executive'||tpl==='deedy'){
-    const contactSide=sideContact&&contact.length?`<div class="r-section"><h3>Contact</h3><div class="r-contact">${contactHTML}</div></div>`:''
-    return `
-      ${headerHtml}
-      <div class="r-side">${contactSide}${skillsHtml}${eduHtml}${achHtml}</div>
-      <div class="r-main">${summaryHtml}${expHtml}${projHtml}</div>
-    `
-  }
-  if(tpl==='campus')return headerHtml+summaryHtml+skillsHtml+eduHtml+projHtml+achHtml+expHtml
-  if(tpl==='academic')return headerHtml+eduHtml+summaryHtml+projHtml+expHtml+achHtml+skillsHtml
-  return headerHtml+summaryHtml+expHtml+projHtml+eduHtml+skillsHtml+achHtml
+  const order=sectionOrder(data,tpl)
+  const html=keys=>keys.map(key=>sections.get(key)||'').join('')
+  if(!twoColumns(tpl))return headerHtml+html(order)
+  const contactSide=sideContact&&contact.length?`<div class="r-section"><h3>Contact</h3><div class="r-contact">${contactHTML}</div></div>`:''
+  const main=`<div class="r-main">${html(order.filter(key=>!sideKeys(data).includes(key)))}</div>`
+  const side=`<div class="r-side">${contactSide}${html(order.filter(key=>sideKeys(data).includes(key)))}</div>`
+  return headerHtml+(tpl==='altacv'?main+side:side+main)
 }
 
 // Measure real, unpaginated content at the same width and font sizes as print.
@@ -412,7 +421,7 @@ function openTemplateGallery(){
   const filters=$('tplFilters')
   filters.replaceChildren()
   grid.replaceChildren()
-  const hasDetails=simpleFields.some(key=>state[key])||
+  const hasDetails=state.custom?.length||simpleFields.some(key=>state[key])||
     [state.education,state.projects,state.experience].some(items=>items.some(item=>Object.values(item).some(Boolean)))
   const data=hasDetails?state:sampleData()
   $('tplTitle').nextElementSibling.textContent=hasDetails
@@ -430,6 +439,7 @@ function openTemplateGallery(){
     btn.firstElementChild.append(compose(data,tpl.id,true)[0])
     btn.onclick=()=>{
       state.template=tpl.id
+      arrangeEditor()
       persist()
       renderPreview()
       $('deskView').scrollTo(0,0)
@@ -518,6 +528,7 @@ const expFields=[
 ]
 
 function syncAll(){
+  arrangeEditor()
   for(const id of simpleFields)$(id).value=state[id]||''
   renderRepeat('eduList','education',eduFields,'Education')
   renderRepeat('projList','projects',projFields,'Project')
@@ -550,7 +561,7 @@ function readMode(on){
   $('readBtn').textContent=on?'A4 view':'Read'
   $('readBtn').setAttribute('aria-pressed',on)
   if(on){
-    $('reading').innerHTML=buildResumeHTML(state,'classic')
+    $('reading').innerHTML=buildResumeHTML({...state,order:sectionOrder(state)},'classic')
     $('reading').scrollTop=0
   }else fitPreview()
 }
@@ -567,20 +578,212 @@ $('previewBtn').onclick=()=>{
 }
 
 const sectionTabs=$('sectionTabs')
-if(sectionTabs){
-  sectionTabs.addEventListener('click',e=>{
-    const tab=e.target.closest('.sec-tab')
-    if(!tab)return
-    const sec=tab.dataset.sec
-    tab.scrollIntoView({block:'nearest',inline:'center'})
-    for(const b of sectionTabs.querySelectorAll('.sec-tab'))b.classList.toggle('active',b===tab)
-    for(const c of document.querySelectorAll('.editor .card')){
-      const match=c.dataset.sec===sec
-      c.classList.toggle('active-sec',match)
-      if(match&&innerWidth>960)c.scrollIntoView({behavior:'smooth',block:'start'})
+const editor=document.querySelector('.editor')
+const styleCard=editor.querySelector('.format')
+const styleKey='student-hub-hide-format'
+try{styleCard.hidden=localStorage.getItem(styleKey)==='yes'}catch{}
+function setStyleHidden(hidden){
+  styleCard.hidden=hidden
+  try{localStorage.setItem(styleKey,hidden?'yes':'no')}catch{}
+}
+function selectSection(key){
+  if(key==='format')setStyleHidden(false)
+  if(innerWidth<=960)window.scrollTo(0,0)
+  for(const button of sectionTabs.children){
+    const active=button.dataset.sec===key
+    button.classList.toggle('active',active)
+    if(active)button.scrollIntoView({block:'nearest',inline:'nearest'})
+  }
+  for(const card of editor.children){
+    const active=card.dataset.sec===key
+    card.classList.toggle('active-sec',active)
+    if(active)editor.scrollTop=card.offsetTop
+  }
+}
+sectionTabs.onclick=e=>{
+  const tab=e.target.closest('.sec-tab')
+  if(tab)selectSection(tab.dataset.sec)
+}
+$('hideStyle').onclick=()=>{
+  setStyleHidden(true)
+  selectSection('personal')
+}
+
+function arrangeEditor(){
+  const active=sectionTabs.querySelector('.active')?.dataset.sec
+  for(const item of document.querySelectorAll('.custom-section'))item.remove()
+  for(const item of state.custom||[]){
+    const tab=document.createElement('button')
+    tab.className='sec-tab custom-section'
+    tab.type='button'
+    tab.dataset.sec=item.id
+    const card=document.createElement('div')
+    card.className='card custom-section'
+    card.dataset.sec=item.id
+    card.innerHTML=`<div class="card-head"><h2></h2><button class="btn-remove" type="button">Remove</button></div>
+      <label>Section title<input maxlength="80" placeholder="Coding Profiles or Open Source"></label>
+      <label>Details · one bullet per line<textarea rows="4" placeholder="Add your contributions, profile links or other details"></textarea></label>`
+    const name=card.querySelector('input'),text=card.querySelector('textarea')
+    name.value=item.title
+    text.value=item.text
+    function label(){
+      tab.textContent=card.querySelector('h2').textContent=name.value.trim()||'Custom section'
     }
+    label()
+    name.oninput=text.oninput=()=>{
+      item.title=name.value
+      item.text=text.value
+      label()
+      persist()
+      schedulePreview()
+    }
+    card.querySelector('button').onclick=()=>{
+      if(!confirm('Remove this section and its details?'))return
+      state.custom=state.custom.filter(other=>other!==item)
+      if(state.order)state.order=state.order.filter(key=>key!==item.id)
+      if(state.sidebar)state.sidebar=state.sidebar.filter(key=>key!==item.id)
+      persist()
+      arrangeEditor()
+      selectSection('personal')
+      renderPreview()
+    }
+    editor.append(card)
+    sectionTabs.append(tab)
+  }
+  for(const key of sectionOrder(state)){
+    sectionTabs.append([...sectionTabs.children].find(tab=>tab.dataset.sec===key))
+    editor.append([...editor.children].find(card=>card.dataset.sec===key))
+  }
+  if(active&&active!=='personal'&&active!=='format'){
+    const key=sectionOrder(state).includes(active)?active:'personal'
+    for(const el of sectionTabs.children)el.classList.toggle('active',el.dataset.sec===key)
+    for(const el of editor.children)el.classList.toggle('active-sec',el.dataset.sec===key)
+  }
+}
+function addCustom(){
+  if($('orderDialog').open)$('orderDialog').close()
+  const id='custom-'+Date.now()
+  state.custom??=[]
+  state.custom.push({id,title:'',text:''})
+  persist()
+  arrangeEditor()
+  selectSection(id)
+  editor.querySelector('.active-sec input').focus()
+}
+$('addSection').onclick=$('addCustom').onclick=addCustom
+
+function groups(){
+  const keys=sectionOrder(state)
+  if(!twoColumns(state.template))return [keys]
+  const side=sideKeys(state)
+  return [keys.filter(key=>!side.includes(key)),keys.filter(key=>side.includes(key))]
+}
+function moveSection(key,column,index){
+  const lists=groups().map(keys=>keys.filter(k=>k!==key))
+  lists[column].splice(index,0,key)
+  state.order=lists.flat()
+  if(lists.length===2)state.sidebar=lists[1]
+  arrangeEditor()
+  persist()
+  renderPreview()
+  showOrder()
+}
+function showOrder(){
+  const host=$('orderList')
+  host.replaceChildren()
+  const lists=groups()
+  lists.forEach((keys,column)=>{
+    const group=document.createElement('div')
+    group.className='order-group'
+    group.dataset.column=column
+    if(lists.length===2){
+      const heading=document.createElement('h3')
+      heading.textContent=column?'Sidebar':'Main column'
+      group.append(heading)
+    }
+    keys.forEach((key,index)=>{
+      const row=document.createElement('div')
+      row.className='order-row'
+      row.dataset.key=key
+      const label=[...sectionTabs.children].find(el=>el.dataset.sec===key).textContent
+      row.innerHTML='<span class="grip" aria-hidden="true">⠿</span><strong></strong>'
+      row.querySelector('strong').textContent=label
+      row.querySelector('.grip').onpointerdown=e=>startDrag(e,row)
+      function action(icon,description,dest,pos,disabled){
+        const button=document.createElement('button')
+        button.type='button'
+        button.textContent=icon
+        button.disabled=disabled
+        button.title=description
+        button.setAttribute('aria-label','Move '+label+' '+description)
+        button.onclick=()=>{
+          moveSection(key,dest,pos)
+          const updated=[...host.querySelectorAll('.order-row')].find(r=>r.dataset.key===key)
+          const buttons=[...updated.querySelectorAll('button:not(:disabled)')]
+          ;(buttons.find(b=>b.title===description)||buttons[0])?.focus()
+        }
+        row.append(button)
+      }
+      if(lists.length===2)action('⇄',column?'to main column':'to sidebar',1-column,lists[1-column].length,false)
+      action('↑','up',column,index-1,index===0)
+      action('↓','down',column,index+1,index===keys.length-1)
+      group.append(row)
+    })
+    if(!keys.length)group.append('Drop a section here')
+    host.append(group)
   })
 }
+function startDrag(e,row){
+  if(e.button!==0||!e.isPrimary)return
+  const grip=e.currentTarget, list=$('orderList')
+  const start=e.clientY
+  let moved=false, y=start, frame
+  grip.setPointerCapture(e.pointerId)
+  function track(){
+    const bounds=list.getBoundingClientRect()
+    if(y<bounds.top+30)list.scrollTop-=9
+    if(y>bounds.bottom-30)list.scrollTop+=9
+    const groups=[...list.children]
+    const target=groups.find(g=>g.getBoundingClientRect().bottom>=y)||groups.at(-1)
+    const before=[...target.querySelectorAll('.order-row')].find(other=>{
+      if(other===row)return false
+      const rect=other.getBoundingClientRect()
+      return y<rect.top+rect.height/2
+    })
+    if(marker.parentElement!==target||marker.nextElementSibling!==(before||null))target.insertBefore(marker,before||null)
+    row.style.transform='translateY('+(y-start+list.scrollTop-scrollStart)+'px)'
+    frame=requestAnimationFrame(track)
+  }
+  const scrollStart=list.scrollTop
+  const marker=document.createElement('div')
+  marker.className='drop-marker'
+  grip.onpointermove=ev=>{
+    y=ev.clientY
+    if(!moved&&Math.abs(y-start)>4){
+      moved=true
+      row.classList.add('dragging')
+      track()
+    }
+  }
+  function end(ev){
+    cancelAnimationFrame(frame)
+    grip.onpointermove=grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=null
+    row.classList.remove('dragging')
+    row.style.transform=''
+    if(!moved)return
+    const group=marker.parentElement
+    const index=[...group.children].filter(el=>el!==row&&el.matches('.order-row,.drop-marker')).indexOf(marker)
+    marker.remove()
+    if(ev.type==='pointerup')moveSection(row.dataset.key,Number(group.dataset.column),index)
+  }
+  grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=end
+}
+$('organize').onclick=()=>{
+  showOrder()
+  $('orderDialog').showModal()
+  $('orderList').scrollTop=0
+}
+$('doneOrder').onclick=$('closeOrder').onclick=()=>$('orderDialog').close()
 
 const workspace=document.querySelector('.workspace')
 const resizer=$('resizer')

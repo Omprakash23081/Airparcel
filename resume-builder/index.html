@@ -37,8 +37,12 @@
     </div>
   </header>
 
+  <main class="workspace">
+    <div class="editor-pane no-print">
+      <div class="editor-tools">
+        <button id="organize" type="button" class="sec-tab" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.4M3 12h.4M3 18h.4"/></svg>Sections</button>
   <nav id="sectionTabs" class="section-tabs no-print" aria-label="Resume sections">
-    <button type="button" class="sec-tab" data-sec="format">Page style</button>
+    <button type="button" class="sec-tab" aria-controls="styleCard" data-sec="format">Page style</button>
     <button type="button" class="sec-tab active" data-sec="personal">Personal</button>
     <button type="button" class="sec-tab" data-sec="summary">Summary</button>
     <button type="button" class="sec-tab" data-sec="education">Education</button>
@@ -47,12 +51,13 @@
     <button type="button" class="sec-tab" data-sec="experience">Experience</button>
     <button type="button" class="sec-tab" data-sec="achievements">Achievements</button>
   </nav>
-
-  <main class="workspace">
+        <button id="addSection" class="sec-tab" type="button" aria-label="Add section" title="Add custom section">+ <span>Add section</span></button>
+      </div>
     <section class="editor no-print" aria-label="Resume editor">
-      <div class="card format" data-sec="format">
+      <div id="styleCard" class="card format" data-sec="format">
         <div class="card-head">
           <h2>Page style</h2>
+          <button type="button" id="hideStyle" class="btn-ghost" aria-label="Hide page style">Hide ↑</button>
           <button id="resetStyle" class="btn-ghost" type="button">Reset style</button>
         </div>
         <div class="format-grid">
@@ -126,6 +131,7 @@
         <label>One per line<textarea id="achievements" rows="3" placeholder="Winner, Smart India Hackathon 2025&#10;AWS Certified Cloud Practitioner"></textarea></label>
       </div>
     </section>
+    </div>
 
     <div id="resizer" class="resizer no-print" role="separator" aria-orientation="vertical" aria-label="Resize editor and preview" tabindex="0"></div>
 
@@ -138,6 +144,18 @@
     </section>
   </main>
 
+  <dialog id="orderDialog" class="no-print" aria-labelledby="orderTitle">
+    <div class="tpl-dialog-head">
+      <div><h2 id="orderTitle">Arrange sections</h2>
+      <p>Drag the grip or use the arrows. Changes save automatically.</p></div>
+      <button id="closeOrder" type="button" class="btn-ghost" aria-label="Close sections">✕</button>
+    </div>
+    <div id="orderList"></div>
+    <div class="order-actions">
+      <button id="addCustom" class="btn-add" type="button">+ Add section</button>
+      <button id="doneOrder" class="btn-primary" type="button">Done</button>
+    </div>
+  </dialog>
   <dialog id="tplDialog" class="tpl-dialog no-print" aria-labelledby="tplTitle">
     <div class="tpl-dialog-head">
       <div>
