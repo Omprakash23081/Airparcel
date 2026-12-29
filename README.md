@@ -41,6 +41,14 @@ Keep Wi-Fi on. Allow the laptop microphone and wait until it is listening. Scan 
 
 Camera frames and microphone input are processed locally. The service worker caches the website assets. It does not cache transfer contents or pairing requests.
 
+### Remember your own devices
+
+Once connected, choose **Remember device** on both screens and name the other device. Each browser stores a shared pairing secret locally. Open Airparcel online in the same browsers to reconnect to the last saved device, even after a restart. **My devices** lets you connect to another saved peer or **Forget** one. Only save private devices. A connected peer can send files without another approval. Disconnect ends the session and leaves saved devices intact.
+
+### Android Gallery
+
+Install [Airparcel](https://studysharp.in/airparcel/) from Chrome on Android to register it as a share target. Select photos or videos in Gallery, choose **Share → Airparcel**, check the receiving device and tap **Send files**. The service worker hands shared items to the page once and expires unclaimed items after one minute. Normal browser transfers require no install.
+
 ### Reconnection and resume
 
 After a dropped connection, the original tabs try to reconnect for up to 90 seconds. If both tabs retain the transfer state, the sender continues from the receiver’s byte offset. A same-tab refresh can restore pairing but loses the active file state. Resend the interrupted file after refreshing.
@@ -69,6 +77,7 @@ For a Windows LAN test, run [Start-LAN.cmd](Start-LAN.cmd) and open the printed 
 | --- | --- |
 | [index.html](index.html), [style.css](style.css), [icon.svg](icon.svg) | Main interface, mobile layout and branding |
 | [app.js](app.js) | Pairing UI, WebRTC channels, file streaming, progress, retry and resume |
+| [devices.js](devices.js), [manifest.webmanifest](manifest.webmanifest) | Saved devices, authenticated reconnect and Android share target |
 | [offline.js](offline.js), [sw.js](sw.js) | Network detection, QR exchange, camera scanning and offline cache |
 | [pair-sound.js](pair-sound.js), [pair-input.js](pair-input.js) | Audio reply encoding, playback and microphone processing |
 | [qr.js](qr.js), [jsQR.js](jsQR.js) | Bundled QR encoder and decoder |
@@ -101,6 +110,7 @@ Set `AIRPARCEL_URL` to `http://127.0.0.1:4173` in the test terminal. In PowerShe
 | `python test_offline.py` | Offline reload, missing Wi-Fi recovery, double QR and bidirectional sharing |
 | `python test_mic.py` | Virtual microphone, autoplay fallback, stop and replay |
 | `python test_pairing.py` | Simulated sound pairing and file integrity in both directions |
+| `python test_devices.py` | Mutual consent, restart, multipart share handoff, reconnect and forget |
 | `python test_reconnect.py` | Tab refresh, broken links and intentional disconnect |
 | `python test_resume.py` | Repeated interruptions, resume offsets, file integrity and cancelled retries |
 

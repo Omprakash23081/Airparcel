@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { randomInt, randomUUID } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 
-const assets = new Map(['pair-input.js','pair-sound.js','offline.js','jsQR.js','sw.js','index.html','style.css','qr.js','app.js','icon.svg','robots.txt','sitemap.xml','phone-to-computer.html','send-large-videos.html'].map(name =>
+const assets = new Map(['devices.js','manifest.webmanifest','airparcel-192.png','airparcel-512.png','pair-input.js','pair-sound.js','offline.js','jsQR.js','sw.js','index.html','style.css','qr.js','app.js','icon.svg','robots.txt','sitemap.xml','phone-to-computer.html','send-large-videos.html'].map(name =>
   [name==='index.html'?'/':'/'+name.replace(/\.html$/,''), readFileSync(new URL(name, import.meta.url))]))
 const reconnect=new ReconnectRooms()
 const rooms = new Map()
@@ -26,7 +26,7 @@ export async function handleAirparcel(req,res,urlPath=req.url){
   const fail = status=>{res.writeHead(status);res.end()}
   if(urlPath==='/icon.svg?network')urlPath='/icon.svg'
   if(req.method==='GET' && assets.has(urlPath)){
-    res.setHeader('Content-Type',({'/':'text/html','/phone-to-computer':'text/html','/send-large-videos':'text/html','/robots.txt':'text/plain','/sitemap.xml':'application/xml','/icon.svg':'image/svg+xml','/pair-input.js':'text/javascript','/pair-sound.js':'text/javascript','/offline.js':'text/javascript','/jsQR.js':'text/javascript','/sw.js':'text/javascript','/app.js':'text/javascript','/qr.js':'text/javascript','/style.css':'text/css'})[urlPath]+'; charset=utf-8')
+    res.setHeader('Content-Type',({'/':'text/html','/phone-to-computer':'text/html','/send-large-videos':'text/html','/robots.txt':'text/plain','/sitemap.xml':'application/xml','/icon.svg':'image/svg+xml','/devices.js':'text/javascript','/manifest.webmanifest':'application/manifest+json','/airparcel-192.png':'image/png','/airparcel-512.png':'image/png','/pair-input.js':'text/javascript','/pair-sound.js':'text/javascript','/offline.js':'text/javascript','/jsQR.js':'text/javascript','/sw.js':'text/javascript','/app.js':'text/javascript','/qr.js':'text/javascript','/style.css':'text/css'})[urlPath]+'; charset=utf-8')
     return res.end(assets.get(urlPath))
   }
   if(req.method!=='POST'||req.headers['content-type']!=='application/json') return fail(404)

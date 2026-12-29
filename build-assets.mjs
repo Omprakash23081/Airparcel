@@ -15,14 +15,14 @@ for(const file of ['JSQR-LICENSE.txt','QR-LICENSE.txt']){
 }
 
 const version=createHash('sha256')
-for(const file of ['pair-input.js','pair-sound.js','offline.js','jsQR.js','index.html','app.js','style.css','qr.js','icon.svg','phone-to-computer.html','send-large-videos.html']){
+for(const file of ['devices.js','manifest.webmanifest','airparcel-192.png','airparcel-512.png','pair-input.js','pair-sound.js','offline.js','jsQR.js','index.html','app.js','style.css','qr.js','icon.svg','phone-to-computer.html','send-large-videos.html']){
   const bytes=readFileSync(file)
   version.update(bytes)
   writeFileSync(site+'/airparcel/'+file,bytes)
 }
 const sw=readFileSync('sw.js','utf8')
 const hash=version.update(sw).digest('hex').slice(0,16)
-writeFileSync(site+'/airparcel/sw.js',sw.replace('airparcel-shell-5','airparcel-shell-'+hash))
+writeFileSync(site+'/airparcel/sw.js',sw.replace('airparcel-shell-6','airparcel-shell-'+hash))
 writeFileSync(site+'/_redirects',`/phone-to-computer /airparcel/phone-to-computer 301
 /send-large-videos /airparcel/send-large-videos 301
 `)

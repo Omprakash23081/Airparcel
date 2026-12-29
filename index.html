@@ -2,6 +2,7 @@
 <html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Airparcel – Free File Transfer by QR Code or 4-Digit Code</title>
 <meta name="description" content="Send large files, photos, videos and text between phone and computer with Airparcel. Scan a QR code or enter four digits. No sign-up or cloud storage.">
 <link rel="canonical" href="https://studysharp.in/airparcel/">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#ffffff">
 <meta property="og:type" content="website">
@@ -9,7 +10,7 @@
 <meta property="og:title" content="Airparcel – Free File Transfer by QR Code or 4-Digit Code">
 <meta property="og:description" content="Send large files, photos, videos and text between phone and computer with Airparcel. Scan a QR code or enter four digits. No sign-up or cloud storage.">
 <meta property="og:url" content="https://studysharp.in/airparcel/">
-<link rel="stylesheet" href="style.css"><script defer src="qr.js"></script><script defer src="jsQR.js"></script><script defer src="pair-sound.js"></script><script defer src="offline.js"></script><script defer src="app.js"></script></head>
+<link rel="stylesheet" href="style.css"><script defer src="qr.js"></script><script defer src="jsQR.js"></script><script defer src="pair-sound.js"></script><script defer src="offline.js"></script><script defer src="devices.js"></script><script defer src="app.js"></script></head>
 <body>
 <svg width="0" height="0" class="defs" xmlns="http://www.w3.org/2000/svg">
 <symbol id="plane" viewBox="0 0 40 40"><path fill="#2563eb" stroke="#2563eb" stroke-linejoin="round" stroke-width="3" d="M3 16 37 4 26 37 17 24 3 16Z"/><path fill="white" d="M12 21 33 8 17 25Z"/><path fill="#1e3a8a" d="m17 25-4 9-1-13Z"/></symbol>
@@ -23,7 +24,10 @@
 </svg>
 <header><div class="brand"><svg><use href="#plane"/></svg>Airparcel</div><div class="header-actions"><button id="themeToggle" type="button" aria-label="Toggle night mode" aria-pressed="false" title="Night mode"><svg class="icon-moon" aria-hidden="true"><use href="#moon"/></svg><svg class="icon-sun" aria-hidden="true"><use href="#sun"/></svg></button><button id="help"><svg><use href="#info"/></svg>How it works</button></div></header>
 <main><h1>Share files <span>instantly.</span></h1><p class="lead">Send files and text directly. Scan a QR code or enter four digits.</p>
-<div id="connection" hidden><span id="connectionState" role="status"></span><button id="disconnect">Disconnect</button></div>
+<div id="connection" hidden><span id="connectionState" role="status"></span><button id="trust" hidden>Remember device</button><button id="disconnect">Disconnect</button></div>
+<small id="deviceMessage" role="status" hidden></small>
+<details id="devices" hidden><summary>My devices</summary><div id="deviceRows"></div></details>
+<small id="shareStatus" role="status" hidden></small>
 <div id="direction" role="group" aria-label="Transfer direction" hidden>
 <button id="sendTab" aria-pressed="true" aria-controls="sendPanel"><svg aria-hidden="true"><use href="#up"/></svg>Send</button>
 <button id="receiveTab" aria-pressed="false" aria-controls="receivePanel"><svg aria-hidden="true"><use href="#down"/></svg>Receive</button>
@@ -53,6 +57,7 @@
 <div id="receiving" hidden aria-label="Receive status"></div></section>
 </div>
 <footer><span><svg><use href="#lock"/></svg>Encrypted transfer</span><i></i><span><svg viewBox="0 0 24 24"><path d="M3 3l18 18M7 7a6 6 0 0 0 0 12h9m4-2a5 5 0 0 0-3-9A7 7 0 0 0 10 4"/></svg>No cloud storage</span><i></i><span><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg>No sign-up</span></footer>
+<small id="installHint" hidden>To share from Gallery, install Airparcel from the Chrome menu, then choose Share → Airparcel.</small>
 <small id="ready" role="status"></small>
 <nav class="guides" aria-label="File transfer guides">
 <a href="phone-to-computer">Transfer files from phone to computer ↗</a>
@@ -80,6 +85,8 @@
 <li><strong>Pair the devices</strong><p>Scan the QR or enter the 4-digit code in Receive. Share it privately. The first device to join can send and receive.</p></li>
 <li><strong>Keep both tabs open</strong><p>Send more files in either direction. Tap Disconnect when you’re done.</p></li>
 </ol>
+<details><summary>Reconnect my devices</summary><p>After pairing, select Remember device on both screens. Only save your own private devices. Next time, open Airparcel online in the same browsers to reconnect to your last device. Disconnect ends the current session. Use My devices → Forget to remove a pairing.</p></details>
+<details><summary>Share from Android Gallery</summary><p>Install Airparcel from the Chrome menu on Android. In Gallery, choose photos or videos, tap Share and select Airparcel. Check the connected device and tap Send files. Keep both screens open.</p></details>
 <details><summary>Sharing without internet</summary><p>First open Airparcel online on both devices and wait for “Ready for offline use”. Later, join the same Wi-Fi or hotspot. Show the offline QR on the laptop and allow the mic. Scan it in Airparcel on the phone. The phone plays a pairing sound. If that fails, scan the reply QR.</p></details>
 <button class="primary" id="close">Got it</button></dialog>
 </body></html>

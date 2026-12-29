@@ -190,7 +190,7 @@ function remember(ticket){
 function savedTicket(){
   try{
     const ticket=JSON.parse(sessionStorage.getItem(resumeKey))
-    if(ticket && /^[a-f0-9]{64}$/.test(ticket.token) && ticket.until>Date.now())return ticket
+    if(ticket && /^[a-f0-9]{64}$/.test(ticket.token) && ticket.until>Date.now() && (!ticket.trusted||savedDevice(ticket.token)))return ticket
   }catch{}
 }
 function sessionNonce(){
@@ -241,8 +241,10 @@ function releaseTask(form,fail){
 function cancelRecovery(){
   discardHeld()
   if(!recovery)return
+  if(recovery.trusted&&!autoPaused)autoTimer=setTimeout(autoConnect,15000)
   recovery.abort()
   recovery=null
+  showDevices()
   remember(null)
   unlockPairing()
   $('disconnect').hidden=true
@@ -263,15 +265,22 @@ async function restoreLink(ticket){
   const job=recovery=new AbortController()
   const {signal}=job
   const expiry=setTimeout(cancelRecovery,Math.max(0,ticket.until-Date.now()))
-  document.body.classList.add('recovering')
-  $('join').inert=true
-  $('generate').disabled=true
-  $('scanSend').disabled=true
+  job.token=ticket.token
+  job.trusted=!!ticket.trusted
+  job.passive=job.trusted&&!Object.keys(held).length
+  showDevices()
+  if(!job.passive){
+    document.body.classList.add('recovering')
+    $('join').inert=true
+    $('generate').disabled=true
+    $('scanSend').disabled=true
+  }
   $('connection').hidden=false
   $('disconnect').hidden=false
   $('disconnect').textContent='Cancel retry'
-  $('disconnect').onclick=cancelRecovery
+  $('disconnect').onclick=()=>{autoPaused=true;cancelRecovery()}
   async function exchange(step,sdp,round){
+    if(sdp)sdp=await trustedDescription(ticket,step,sdp)
     const response=await fetch('resume',{method:'POST',signal,headers:{'Content-Type':'application/json'},
       body:JSON.stringify({token:ticket.token,step,sdp,round})})
     if(!response.ok)throw Error('Waiting for the other tab')
@@ -295,7 +304,10 @@ async function restoreLink(ticket){
         const sdp=peer.localDescription.sdp
         return ticket.lan?localDescription(sdp):sdp
       }
-      const remote=async(type,sdp)=>peer.setRemoteDescription({type,sdp:ticket.lan?localDescription(sdp):sdp})
+      const remote=async(type,sdp)=>{
+        sdp=await trustedDescription(ticket,type,sdp,true)
+        return peer.setRemoteDescription({type,sdp:ticket.lan?localDescription(sdp):sdp})
+      }
       try{
         if(ticket.caller){
           channel=peer.createDataChannel('parcel-control')
@@ -345,6 +357,7 @@ function keepConnection(pc,first,lan,ticket){
   $('disconnect').onclick=()=>disconnect(link)
   setMode(offline)
   pc.ondatachannel=({channel})=>{
+    if(paired===link&&channel.label==='parcel-trust-v1')return trustChannel(link,channel)
     const task=held.join
     if(paired===link && task?.link===link && task.ready && channel.label==='parcel-resume:'+task.id){
       task.attach(link,channel)
@@ -368,14 +381,20 @@ function keepConnection(pc,first,lan,ticket){
     }
   }
   first.addEventListener('message',event=>{
+    if(event.data==='forget-device'&&paired===link&&ticket?.trusted)forgetDevice(ticket.token,true)
     if(event.data==='leave')disconnect(link,'remote')
   })
   first.addEventListener('close',()=>disconnect(link,'lost'),{once:true})
+  autoPaused=false
+  startTrust(link)
   return link
 }
 function disconnect(link,reason='manual'){
   if(!link||paired!==link)return
   paired=null
+  if(reason==='manual'||reason==='remote')autoPaused=true
+  deviceMessage('')
+  showDevices()
   clearInterval(link.renew)
   clearTimeout(link.grace)
   const ticket=(reason==='lost'||reason==='reload')&&link.ticket
@@ -417,6 +436,7 @@ const localSite=privateHost(location.hostname)||location.hostname==='localhost'
 if(localSite)document.querySelector('.tip').lastChild.textContent='Offline pairing is active. Open this same local address on both devices and keep both tabs open.'
 setupOffline()
 async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,showOffer=!!items,session=null,incoming=null){
+  if(recovery?.passive){autoPaused=true;cancelRecovery()}
   if(recovery)return
   if(!session && (paired||pairing)){
     if(pairing)selectDirection(pairing==='join')
@@ -424,6 +444,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
   }
   if(!session){
     pairing=items?'compose':'join'
+    showDevices()
     $('connection').hidden=true
   }
   if($('direction') && (!incoming || (!session.active.compose && !files.length && !$('note').value)))selectDirection(!items)
@@ -535,6 +556,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
       else dc?.close()
     }else{
       pairing=null
+      showDevices()
       pc?.close()
     }
     writer?.abort().catch(()=>{})
@@ -809,6 +831,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
             button('Send again',reset)
             if(session)return finishBatch()
             pairing=null
+            showDevices()
             ended=true
             controller.abort()
             c.onclose=()=>pc.close()
@@ -1144,5 +1167,11 @@ function receiveLink(){
 }
 window.addEventListener('hashchange',receiveLink)
 const previous=performance.getEntriesByType('navigation')[0]?.type==='reload'&&!location.hash?savedTicket():null
+initDevices()
 if(previous)restoreLink(previous)
-else {remember(null);receiveLink()}
+else {
+  remember(null)
+  if(location.hash.startsWith('#share-'))takeShare()
+  else receiveLink()
+  autoConnect()
+}

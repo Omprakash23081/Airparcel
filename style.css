@@ -233,3 +233,14 @@ dialog summary{color:var(--link);font-size:15px}
   .primary,#drop{transition:background-color .14s ease,box-shadow .14s ease}
   .primary:active{box-shadow:none}
 }
+
+#connection{flex-wrap:wrap}
+#connectionState{flex:1 1 180px}
+#devices,#deviceMessage,#shareStatus{display:block;margin:0 auto 14px;font-size:14px;color:var(--muted-strong);line-height:1.5}
+#devices{background:var(--conn-bg);border-radius:14px;padding:10px 16px;text-align:left}
+#devices summary{cursor:pointer;font-weight:600}
+#deviceRows>div{display:flex;gap:12px;align-items:center;padding-top:8px}
+#deviceRows strong{flex:1;overflow-wrap:anywhere}
+#deviceRows button,#trust{font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:10px;padding:6px 10px;cursor:pointer}
+#deviceRows button:disabled,#trust:disabled{opacity:.68;cursor:default}
+#installHint{display:block;margin:12px auto;text-align:center}

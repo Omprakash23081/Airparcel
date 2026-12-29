@@ -1,0 +1,25 @@
+{
+  "name": "Airparcel",
+  "short_name": "Airparcel",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#2563eb",
+  "background_color": "#ffffff",
+  "icons": [
+    {"src":"airparcel-192.png","type":"image/png","sizes":"192x192"},
+    {"src":"airparcel-512.png","type":"image/png","sizes":"512x512"}
+  ],
+  "share_target": {
+    "action": "./share-target",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "text": "text",
+      "title": "title",
+      "url": "url",
+      "files": [{"name":"files","accept":["image/*","video/*","audio/*","application/pdf","text/plain"]}]
+    }
+  }
+}

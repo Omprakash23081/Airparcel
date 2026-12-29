@@ -1,0 +1,191 @@
+// Only a mutual choice on an established WebRTC connection creates a saved pair.
+// The pairing service sees a room id and signed SDP, never the signing secret.
+const deviceStore='airparcel-devices-v1'
+let autoTimer, autoPaused=false
+function savedDevices(){
+  try{
+    const list=JSON.parse(localStorage.getItem(deviceStore)||'[]')
+    return list.filter(d=>/^[a-f0-9]{64}$/.test(d.token)&&/^[a-f0-9]{64}$/.test(d.secret)&&typeof d.name==='string')
+  }catch{return []}
+}
+function savedDevice(token){return savedDevices().find(d=>d.token===token)}
+function writeDevices(list){
+  try{
+    localStorage.setItem(deviceStore,JSON.stringify(list))
+    return true
+  }catch{
+    deviceMessage('Could not update saved devices. Check browser storage.')
+    return false
+  }
+}
+function deviceMessage(message){
+  $('deviceMessage').textContent=message
+  $('deviceMessage').hidden=!message
+}
+function reconnectDevice(device){
+  if(paired||pairing||recovery&&!recovery.passive||!savedDevice(device.token))return
+  if(recovery)cancelRecovery()
+  autoPaused=false
+  const {token,caller,lan}=device
+  restoreLink({token,caller,lan,trusted:true,until:Date.now()+resumeTTL})
+}
+function forgetDevice(token,remote=false){
+  if(!writeDevices(savedDevices().filter(d=>d.token!==token)))return
+  if(savedTicket()?.token===token)remember(null)
+  if(recovery?.token===token)cancelRecovery()
+  if(paired?.ticket?.token===token){
+    if(!remote && paired.first.readyState==='open')paired.first.send('forget-device')
+    disconnect(paired,remote?'remote':'manual')
+  }
+  autoPaused=true
+  deviceMessage('Device forgotten. Pair again with a new code to share.')
+  showDevices()
+}
+function showDevices(){
+  const list=savedDevices()
+  const link=paired
+  const button=$('trust')
+  button.hidden=!link?.ticket||!crypto.subtle||!!savedDevice(link.ticket.token)
+  button.disabled=!!link?.choice
+  button.textContent=link?.choice?'Waiting for other device…':link?.invited?'Remember too':'Remember device'
+  $('devices').hidden=!list.length
+  $('deviceRows').replaceChildren()
+  for(const device of list){
+    const row=document.createElement('div')
+    const label=document.createElement('strong')
+    label.textContent=device.name
+    const connect=document.createElement('button')
+    const current=link?.ticket?.token===device.token
+    const trying=recovery?.token===device.token
+    connect.textContent=current?'Connected':trying?'Connecting…':'Connect'
+    connect.disabled=!!link||!!pairing||!!(recovery&&!recovery.passive)||trying
+    connect.onclick=()=>reconnectDevice(device)
+    const forget=document.createElement('button')
+    forget.textContent='Forget'
+    forget.onclick=()=>{
+      if(confirm('Forget '+device.name+' and stop reconnecting to it?'))forgetDevice(device.token)
+    }
+    row.append(label,connect,forget)
+    $('deviceRows').append(row)
+  }
+}
+function trustChannel(link,channel){
+  if(link.trustChannel||!link.ticket||link.ticket.trusted||!crypto.subtle)return channel.close()
+  link.trustChannel=channel
+  channel.onopen=()=>{if(link.choice)channel.send(link.choice)}
+  channel.onmessage=e=>{
+    if(paired!==link||typeof e.data!=='string'||link.invited||!/^[a-f0-9]{32}$/.test(e.data))return
+    link.invited=e.data
+    if(!link.choice)deviceMessage('The other device wants to reconnect automatically. Only remember your own devices.')
+    finishTrust(link)
+  }
+  channel.onclose=()=>{
+    if(paired===link&&!link.ticket.trusted){
+      link.choice=link.invited=link.trustChannel=null
+      showDevices()
+    }
+  }
+}
+function finishTrust(link){
+  if(link.choice&&link.invited&&!link.ticket.trusted){
+    const {token,caller,lan}=link.ticket
+    const secret=caller?link.choice+link.invited:link.invited+link.choice
+    const saved={token,caller,lan,secret,name:link.deviceName}
+    if(writeDevices([saved,...savedDevices().filter(d=>d.token!==token)])){
+      link.ticket.trusted=true
+      remember(link.ticket)
+      deviceMessage('Saved. Open Airparcel on both devices to reconnect automatically.')
+    }
+  }
+  showDevices()
+}
+function requestTrust(){
+  const link=paired
+  if(!link?.ticket||link.choice||link.ticket.trusted)return
+  const name=prompt('Name the other device. Only trust a private device you control. Both browsers will reconnect and accept files automatically when Airparcel is open.','My device')
+  if(!name?.trim()||paired!==link)return
+  link.deviceName=name.trim().slice(0,50)
+  link.choice=sessionNonce()
+  if(link.trustChannel?.readyState==='open')link.trustChannel.send(link.choice)
+  deviceMessage('Tap Remember device on the other screen too.')
+  finishTrust(link)
+}
+function startTrust(link){
+  deviceMessage('')
+  if(link.ticket?.trusted){
+    const device=savedDevice(link.ticket.token)
+    if(device){
+      writeDevices([device,...savedDevices().filter(d=>d.token!==device.token)])
+      $('connectionState').textContent='Connected to '+device.name
+    }
+  }else if(link.ticket?.caller&&crypto.subtle){
+    const channel=link.pc.createDataChannel('parcel-trust-v1')
+    trustChannel(link,channel)
+  }
+  showDevices()
+}
+async function trustedDescription(ticket,type,sdp,verify=false){
+  if(!ticket.trusted)return sdp
+  const record=savedDevice(ticket.token)
+  if(!record)throw Error('Pairing removed')
+  const enc=new TextEncoder()
+  const key=await crypto.subtle.importKey('raw',enc.encode(record.secret),{name:'HMAC',hash:'SHA-256'},false,['sign','verify'])
+  const marker='\na=airparcel-proof:'
+  const at=sdp.lastIndexOf(marker)
+  const plain=verify?sdp.slice(0,at):sdp
+  const payload=enc.encode(ticket.token+'|'+type+'|'+plain)
+  if(!verify){
+    const signature=await crypto.subtle.sign('HMAC',key,payload)
+    return sdp+marker+btoa(String.fromCharCode(...new Uint8Array(signature)))
+  }
+  if(at<0)throw Error('Missing device proof')
+  const signature=Uint8Array.from(atob(sdp.slice(at+marker.length)),c=>c.charCodeAt(0))
+  if(!await crypto.subtle.verify('HMAC',key,signature,payload))throw Error('Unknown device')
+  return plain
+}
+function autoConnect(){
+  clearTimeout(autoTimer)
+  const last=savedDevices()[0]
+  if(!last||autoPaused||paired||pairing||recovery||location.hash||document.hidden||offline&&!localSite)return
+  reconnectDevice(last)
+}
+function initDevices(){
+  $('trust').onclick=requestTrust
+  showDevices()
+  addEventListener('storage',event=>{
+    if(event.key!==null&&event.key!==deviceStore)return
+    if(paired?.ticket?.trusted&&!savedDevice(paired.ticket.token))disconnect(paired)
+    if(recovery?.trusted&&!savedDevice(recovery.token))cancelRecovery()
+    showDevices()
+  })
+  addEventListener('online',()=>setTimeout(autoConnect,1200))
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoConnect()})
+}
+
+if(/Android/i.test(navigator.userAgent)&&!matchMedia('(display-mode: standalone)').matches){
+  document.getElementById('installHint').hidden=false
+}
+async function takeShare(){
+  const id=location.hash.slice(7)
+  history.replaceState(null,'',location.pathname)
+  const status=$('shareStatus')
+  status.hidden=false
+  status.textContent='Opening shared items…'
+  const channel=new MessageChannel()
+  try{
+    const item=await new Promise((resolve,reject)=>{
+      const timer=setTimeout(reject,8000)
+      channel.port1.onmessage=e=>{clearTimeout(timer);resolve(e.data)}
+      navigator.serviceWorker.controller.postMessage({type:'take-share',id},[channel.port2])
+    })
+    if(!item?.files?.length&&!item?.text)throw Error()
+    selectDirection(false)
+    selectText(!item.files.length)
+    if(item.files.length)select(item.files)
+    else $('note').value=item.text
+    status.textContent='Ready to share. Check the receiving device before sending.'
+    $('generate').addEventListener('click',()=>{status.hidden=true},{once:true})
+  }catch{
+    status.textContent='Could not open the share. Share again or choose the files below.'
+  }finally{channel.port1.close()}
+}
