@@ -1,1 +1,1 @@
-{"name":"airparcel","private":true,"scripts":{"start":"node server.mjs"}}
+{"name":"airparcel","private":true,"scripts":{"start":"node hub.mjs","airparcel":"node server.mjs"}}

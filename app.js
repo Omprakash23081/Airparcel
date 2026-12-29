@@ -1,5 +1,29 @@
 const $=id=>document.getElementById(id)
 const show=(id,visible)=>$(id).hidden=!visible
+const themeQuery=matchMedia('(prefers-color-scheme:dark)')
+const getSavedTheme=()=>{try{return localStorage.getItem('airparcel-theme')}catch{return null}}
+const saveTheme=t=>{try{localStorage.setItem('airparcel-theme',t)}catch{}}
+function applyTheme(theme){
+  const dark=theme?theme==='dark':true
+  document.documentElement.dataset.theme=dark?'dark':'light'
+  const btn=$('themeToggle')
+  if(btn){
+    btn.setAttribute('aria-pressed',dark)
+    btn.setAttribute('aria-label',dark?'Switch to light mode':'Switch to night mode')
+    btn.title=dark?'Light mode':'Night mode'
+  }
+  const meta=document.querySelector('meta[name="theme-color"]')
+  if(meta)meta.content=dark?'#070b14':'#2563eb'
+}
+applyTheme(getSavedTheme())
+themeQuery.addEventListener('change',()=>{
+  if(!getSavedTheme())applyTheme()
+})
+if($('themeToggle'))$('themeToggle').onclick=()=>{
+  const next=document.documentElement.dataset.theme==='dark'?'light':'dark'
+  saveTheme(next)
+  applyTheme(next)
+}
 function bytes(n){
   const units=['B','KB','MB','GB','TB','PB']
   const i=Math.min(units.length-1,Math.floor(Math.log2(Math.max(n,1))/10))
@@ -252,7 +276,7 @@ async function restoreLink(ticket){
   $('disconnect').textContent='Cancel retry'
   $('disconnect').onclick=cancelRecovery
   async function exchange(step,sdp,round){
-    const response=await fetch('/resume',{method:'POST',signal,headers:{'Content-Type':'application/json'},
+    const response=await fetch('resume',{method:'POST',signal,headers:{'Content-Type':'application/json'},
       body:JSON.stringify({token:ticket.token,step,sdp,round})})
     if(!response.ok)throw Error('Waiting for the other tab')
     return response.json()
@@ -534,7 +558,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
     const request=new AbortController()
     controller.signal.addEventListener('abort',()=>request.abort(),{once:true})
     const limit=path==='create'?setTimeout(()=>request.abort(),7000):null
-    try{r=await fetch('/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:request.signal})}
+    try{r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:request.signal})}
     catch(err){
       if(!ended && isSecureContext && path!=='answer' && !localSite){
         setMode(true)
@@ -1063,7 +1087,7 @@ async function transfer(items,id,message,lan=localSite,qrOnly=offline && !id,sho
             const copyCode=copy(input.value)
             row.append(input,copyCode)
             const qr=new QRCode(-1,0)
-            qr.addData(location.origin+'/#'+id)
+            qr.addData(location.origin+location.pathname+'#'+id)
             qr.make()
             const canvas=add('canvas','')
             canvas.setAttribute('aria-label','Scan to receive')
@@ -1118,7 +1142,7 @@ function receiveLink(){
   if(!link || paired || pairing || $('join').hidden)return
   $('code').value=link[2]
   $('code').setCustomValidity('')
-  history.replaceState(null,'','/')
+  history.replaceState(null,'',location.pathname)
   transfer(null,link[2],false,!!link[1]||localSite)
   $('receiving').scrollIntoView({block:'center'})
 }

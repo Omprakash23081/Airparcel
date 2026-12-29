@@ -17,4 +17,4 @@ writeFileSync('.cf-public/_headers',`/*
   X-Content-Type-Options: nosniff
   Cache-Control: no-cache
 `)
-writeFileSync('.cf-public/sw.js',readFileSync('sw.js','utf8').replace('airparcel-shell-1','airparcel-shell-'+version.digest('hex').slice(0,16)))
+writeFileSync('.cf-public/sw.js',readFileSync('sw.js','utf8').replace('airparcel-shell-5','airparcel-shell-'+version.digest('hex').slice(0,16)))

@@ -17,7 +17,7 @@ async function checkNetwork(){
   if(!navigator.onLine&&!localSite)return setMode(true)
   const timer=setTimeout(()=>request.abort(),4000)
   try{
-    const response=await fetch('/icon.svg?network',{cache:'no-store',signal:request.signal})
+    const response=await fetch('icon.svg?network',{cache:'no-store',signal:request.signal})
     if(request===probe)setMode(!response.headers.get('Content-Type')?.includes('image/svg'))
   }catch{if(request===probe)setMode(true)}
   finally{clearTimeout(timer)}
@@ -39,7 +39,7 @@ function setupOffline(){
         $('ready').textContent='Update ready. Refresh after your transfer.'
       }
     },{once:true})
-    navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready)
+    navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready)
       .then(()=>{
         if(!$('ready').textContent){
           $('ready').textContent='Ready for offline use'

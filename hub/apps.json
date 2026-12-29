@@ -1,0 +1,29 @@
+[
+  {
+    "id": "airparcel",
+    "name": "Airparcel",
+    "description": "Send files, photos, videos and text directly between devices via QR or 4-digit code.",
+    "path": "/airparcel/",
+    "category": "Transfer",
+    "status": "live",
+    "icon": "plane"
+  },
+  {
+    "id": "resume-builder",
+    "name": "Resume Builder",
+    "description": "Create clean, ATS-friendly student resumes and export to PDF locally.",
+    "path": "/resume-builder/",
+    "category": "Resume",
+    "status": "live",
+    "icon": "doc"
+  },
+  {
+    "id": "study-notes",
+    "name": "Quick Notes",
+    "description": "Lightweight local scratchpad for class notes, formulas, and code snippets.",
+    "path": "/notes/",
+    "category": "Study",
+    "status": "soon",
+    "icon": "note"
+  }
+]

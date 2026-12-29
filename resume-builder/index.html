@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Resume Builder – Student Hub</title>
+  <meta name="theme-color" content="#6843ed">
+  <link rel="icon" href="/resume-builder/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/resume-builder/style.css">
+  <script defer src="/resume-builder/app.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" class="defs" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="doc" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></symbol>
+    <symbol id="print" viewBox="0 0 24 24"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  </svg>
+
+  <header class="no-print">
+    <div class="header-left">
+      <a class="back-link" href="/" aria-label="Back to Student Hub" title="Back to Student Hub">← <span class="hide-sm">Student Hub</span></a>
+      <div class="brand"><svg><use href="#doc"/></svg>Resume Builder</div>
+    </div>
+    <div class="header-actions">
+      <button id="templatesBtn" class="btn-ghost" type="button">Templates</button>
+      <button id="sampleBtn" class="btn-ghost" type="button">Load sample</button>
+      <button id="resetBtn" class="btn-ghost" type="button">Clear</button>
+      <button id="themeToggle" type="button" aria-label="Toggle night mode" aria-pressed="false" title="Night mode">
+        <svg class="icon-moon" aria-hidden="true"><use href="#moon"/></svg>
+        <svg class="icon-sun" aria-hidden="true"><use href="#sun"/></svg>
+      </button>
+      <button id="previewBtn" class="btn-primary mobile-only" type="button" aria-label="Preview resume" title="Preview"><svg aria-hidden="true"><use href="#eye"/></svg><span class="hide-sm">Preview</span></button>
+      <button id="printBtn" class="btn-primary desktop-only" type="button" aria-label="Save PDF" title="Save PDF"><svg aria-hidden="true"><use href="#print"/></svg><span class="hide-sm">Save PDF</span></button>
+    </div>
+  </header>
+
+  <nav id="sectionTabs" class="section-tabs no-print" aria-label="Resume sections">
+    <button type="button" class="sec-tab active" data-sec="personal">Personal</button>
+    <button type="button" class="sec-tab" data-sec="summary">Summary</button>
+    <button type="button" class="sec-tab" data-sec="education">Education</button>
+    <button type="button" class="sec-tab" data-sec="skills">Skills</button>
+    <button type="button" class="sec-tab" data-sec="projects">Projects</button>
+    <button type="button" class="sec-tab" data-sec="experience">Experience</button>
+    <button type="button" class="sec-tab" data-sec="achievements">Achievements</button>
+  </nav>
+
+  <main class="workspace">
+    <section class="editor no-print" aria-label="Resume editor">
+      <div class="card active-sec" data-sec="personal">
+        <h2>Personal details</h2>
+        <div class="grid-2">
+          <label>Full name<input id="name" placeholder="Aarav Sharma"></label>
+          <label>Headline / Target role<input id="role" placeholder="B.Tech CSE · Software Engineer"></label>
+          <label>Email<input id="email" type="email" placeholder="aarav@example.com"></label>
+          <label>Phone<input id="phone" placeholder="+91 98765 43210"></label>
+          <label>Location<input id="location" placeholder="Bengaluru, IN"></label>
+          <label>Links (GitHub / LinkedIn)<input id="links" placeholder="github.com/aarav · linkedin.com/in/aarav"></label>
+        </div>
+      </div>
+
+      <div class="card" data-sec="summary">
+        <h2>Summary</h2>
+        <label>Career summary<textarea id="summary" rows="3" placeholder="Final-year Computer Science student focused on backend systems and web apps..."></textarea></label>
+      </div>
+
+      <div class="card" data-sec="education">
+        <div class="card-head">
+          <h2>Education</h2>
+          <button id="addEdu" class="btn-add" type="button">+ Add</button>
+        </div>
+        <div id="eduList" class="repeat-list"></div>
+      </div>
+
+      <div class="card" data-sec="skills">
+        <h2>Skills</h2>
+        <label>Comma-separated skills<textarea id="skills" rows="2" placeholder="JavaScript, TypeScript, Python, Node.js, React, SQL, Git, Docker"></textarea></label>
+      </div>
+
+      <div class="card" data-sec="projects">
+        <div class="card-head">
+          <h2>Projects</h2>
+          <button id="addProj" class="btn-add" type="button">+ Add</button>
+        </div>
+        <div id="projList" class="repeat-list"></div>
+      </div>
+
+      <div class="card" data-sec="experience">
+        <div class="card-head">
+          <h2>Experience / Internships</h2>
+          <button id="addExp" class="btn-add" type="button">+ Add</button>
+        </div>
+        <div id="expList" class="repeat-list"></div>
+      </div>
+
+      <div class="card" data-sec="achievements">
+        <h2>Achievements & Certifications</h2>
+        <label>One per line<textarea id="achievements" rows="3" placeholder="Winner, Smart India Hackathon 2025&#10;AWS Certified Cloud Practitioner"></textarea></label>
+      </div>
+    </section>
+
+    <div id="resizer" class="resizer no-print" role="separator" aria-orientation="vertical" aria-label="Resize editor and preview" tabindex="0"></div>
+
+    <section class="preview-wrap" aria-label="Live resume preview">
+      <div id="paper" class="paper"></div>
+    </section>
+  </main>
+
+  <dialog id="tplDialog" class="tpl-dialog no-print" aria-labelledby="tplTitle">
+    <div class="tpl-dialog-head">
+      <div>
+        <h2 id="tplTitle">Resume Templates</h2>
+        <p>Pick a layout for your resume. Your content stays intact.</p>
+      </div>
+      <button id="closeTpl" class="btn-ghost" type="button" aria-label="Close templates">✕</button>
+    </div>
+    <div id="tplGrid" class="tpl-grid"></div>
+  </dialog>
+  <dialog id="previewDialog" class="tpl-dialog preview-dialog no-print" aria-labelledby="previewTitle">
+    <div class="tpl-dialog-head">
+      <div>
+        <h2 id="previewTitle">Resume Preview</h2>
+      </div>
+      <div class="header-actions">
+        <button id="modalPrintBtn" class="btn-primary" type="button"><svg aria-hidden="true"><use href="#print"/></svg>Save PDF</button>
+        <button id="closePreview" class="btn-ghost" type="button" aria-label="Close preview">✕</button>
+      </div>
+    </div>
+    <div id="modalPaperWrap" class="modal-paper-wrap"><div id="modalPaper" class="paper"></div></div>
+  </dialog>
+</body>
+</html>
