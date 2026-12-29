@@ -24,7 +24,7 @@
   --dot-grid:rgba(148,173,255,0.08);
 }
 body{margin:0;background:radial-gradient(ellipse at 50% 0%,var(--bg-glow),transparent 58%),radial-gradient(var(--dot-grid) 1px,transparent 1px),var(--bg);background-size:100% 100%,24px 24px,100% 100%;min-height:100vh;display:flex;flex-direction:column}
-header,.brand,button,.card-top,.badge,.cats,.status-pill,footer{display:flex;align-items:center}
+header,.brand,button,.card-top,.badge,.status-pill,footer{display:flex;align-items:center}
 header{justify-content:space-between;width:100%;padding:14px clamp(20px,3.4vw,64px)}
 .brand{font-size:18px;font-weight:750;letter-spacing:-.4px;gap:10px}
 .brand-logo{width:32px;height:32px;display:block;flex:none}
@@ -43,17 +43,12 @@ h1{margin:0;letter-spacing:-.04em;font-size:clamp(26px,4vw,44px);line-height:1.1
 h1 span{background:var(--hero-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
 .lead{color:var(--gray);font-size:15px;margin:6px 0 20px}
 
-.search-wrap{position:relative;max-width:500px;margin:0 auto 18px}
+.search-wrap{position:relative;max-width:500px;margin:0 auto 26px}
 .search-ico{position:absolute;left:18px;top:50%;transform:translateY(-50%);color:var(--gray);pointer-events:none}
 #filter{width:100%;height:50px;padding:0 54px 0 48px;background:var(--surface);border:1px solid var(--border);border-radius:16px;outline:none;font-size:14px;box-shadow:var(--card-shadow)}
 #filter:focus{border-color:var(--purple)}
 .kbd{position:absolute;right:14px;top:50%;transform:translateY(-50%);font:600 11px system-ui,sans-serif;padding:4px 8px;border-radius:7px;background:var(--surface-2);border:1px solid var(--border);color:var(--gray);pointer-events:none}
 
-.cats{justify-content:center;gap:8px;flex-wrap:wrap;margin:0 auto 24px}
-.cat-btn{gap:6px;padding:6px 14px;border-radius:999px;font-size:13px;font-weight:600;color:var(--muted);background:var(--surface);border:1px solid var(--border);transition:background-color .15s,color .15s,border-color .15s}
-.cat-btn svg{width:14px;height:14px}
-.cat-btn:hover{border-color:var(--purple);color:var(--purple)}
-.cat-btn[aria-pressed=true]{background:var(--pill-active-bg);color:var(--pill-active-text);border-color:transparent}
 
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:20px;text-align:left}
 .card{display:flex;flex-direction:column;gap:14px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:22px;box-shadow:var(--card-shadow);text-decoration:none;color:inherit;transition:transform .16s ease,border-color .16s ease}

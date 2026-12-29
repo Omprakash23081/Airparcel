@@ -24,33 +24,11 @@ $('themeToggle').onclick=()=>{
   applyTheme(next)
 }
 
-let apps=[], activeCat=null
-const catIcons={Transfer:'cat-transfer',Resume:'doc',Study:'note'}
-function renderCategories(){
-  const cats=new Set(apps.map(a=>a.category))
-  const host=$('cats')
-  host.replaceChildren()
-  for(const cat of cats){
-    const btn=document.createElement('button')
-    btn.type='button'
-    btn.className='cat-btn'
-    btn.setAttribute('aria-pressed',cat===activeCat)
-    const icon=catIcons[cat]||'hub-logo'
-    btn.innerHTML=`<svg aria-hidden="true"><use href="#${icon}"/></svg><span></span>`
-    btn.querySelector('span').textContent=cat
-    btn.onclick=()=>{
-      activeCat=activeCat===cat ? null : cat
-      for(const item of host.children) item.setAttribute('aria-pressed',item===btn && activeCat!==null)
-      render($('filter').value)
-    }
-    host.append(btn)
-  }
-}
+let apps=[]
 
 function render(query=''){
   const q=query.trim().toLowerCase()
   const list=apps.filter(a=>
-    (activeCat===null||a.category===activeCat)&&
     (!q||a.name.toLowerCase().includes(q)||a.description.toLowerCase().includes(q)||a.category.toLowerCase().includes(q))
   )
   const grid=$('grid')
@@ -88,7 +66,7 @@ if(/^#(?:lan-)?[0-9]{4}$/.test(location.hash)) location.replace('/airparcel/'+lo
 
 fetch('/hub/apps.json')
   .then(r=>r.json())
-  .then(data=>{apps=data;renderCategories();render()})
+  .then(data=>{apps=data;render($('filter').value)})
   .catch(()=>{$('grid').textContent='Could not load apps.'})
 
 $('filter').addEventListener('input',e=>render(e.target.value))
