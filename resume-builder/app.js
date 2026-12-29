@@ -23,7 +23,7 @@ $('themeToggle').onclick=()=>{
 
 const emptyData=()=>({
   template:'classic',
-  name:'',role:'',email:'',phone:'',location:'',links:'',summary:'',skills:'',achievements:'',
+  name:'',role:'',email:'',phone:'',location:'',links:[],summary:'',skills:'',achievements:'',
   education:[{degree:'',school:'',dates:'',gpa:''}],
   projects:[{title:'',stack:'',bullets:''}],
   experience:[{role:'',company:'',dates:'',bullets:''}]
@@ -36,7 +36,11 @@ const sampleData=()=>({
   email:'aarav.sharma@example.com',
   phone:'+91 98765 43210',
   location:'Bengaluru, India',
-  links:'github.com/aaravsharma · linkedin.com/in/aaravsharma',
+  links:[
+    {label:'GitHub',url:'https://github.com/aaravsharma'},
+    {label:'LinkedIn',url:'https://www.linkedin.com/in/aaravsharma'},
+    {label:'LeetCode',url:'https://leetcode.com/u/aaravsharma/'}
+  ],
   summary:'Final-year Computer Science undergraduate with hands-on experience building peer-to-peer web tools, REST APIs, and responsive interfaces. Strong foundation in data structures, databases, and modern JavaScript.',
   skills:'JavaScript, TypeScript, Python, Node.js, React, HTML/CSS, PostgreSQL, Git, Docker',
   achievements:'Winner, Smart India Hackathon 2025 (Software Edition)\nSolved 350+ algorithmic problems on LeetCode\nAWS Certified Cloud Practitioner',
@@ -107,13 +111,88 @@ function sectionOrder(data,tpl=data.template){
 }
 const sideKeys=data=>data.sidebar||['skills','education','achievements']
 
+function profileURL(raw){
+  const value=raw.trim()
+  if(!value || /[\s\\]/.test(value))return null
+  try{
+    const url=new URL(/^[a-z][\w+.-]*:/i.test(value)?value:'https://'+value)
+    if(!['https:','http:'].includes(url.protocol)||url.username||url.password||!url.hostname.includes('.'))return null
+    return url
+  }catch{return null}
+}
+
+function profileName(raw){
+  const host=profileURL(raw)?.hostname.replace(/^www\./,'')
+  return new Map([['github.com','GitHub'],['linkedin.com','LinkedIn'],['leetcode.com','LeetCode'],
+    ['codeforces.com','Codeforces'],['codechef.com','CodeChef']]).get(host)||host||''
+}
+
+// Older drafts stored all profiles in one text input.
+function profilesOf(data){
+  if(Array.isArray(data.links))return data.links
+  return String(data.links||'').split(/[·|\n]/).map(s=>s.trim()).filter(Boolean)
+    .map(url=>({label:profileName(url),url}))
+}
+
+function profileHTML({label,url}){
+  const href=profileURL(url)
+  if(!href)return url.trim()?esc(url):esc(label.trim())
+  const text=label.trim()||profileName(url)
+  return '<a href="'+esc(href.href)+'" target="_blank" rel="noopener noreferrer">'+esc(text)+'</a>'
+}
+
+function renderProfiles(){
+  const host=$('profiles')
+  state.links=profilesOf(state)
+  if(!state.links.length)state.links.push({label:'',url:''})
+  host.replaceChildren()
+  state.links.forEach((item,i)=>{
+    const row=document.createElement('div')
+    row.className='profile-edit'
+    row.innerHTML='<label>Display name<input placeholder="GitHub"></label>'+
+      '<label>Profile URL<input type="url" placeholder="https://github.com/username" spellcheck="false" autocapitalize="none"></label>'+
+      '<button type="button" aria-label="Remove profile '+(i+1)+'" title="Remove link">×</button>'+
+      '<small hidden>Enter a valid website address. This text is not linked.</small>'
+    const [name,url]=row.querySelectorAll('input')
+    const warning=row.querySelector('small')
+    name.value=item.label
+    url.value=item.url
+    function validate(){
+      const invalid=!!url.value.trim()&&!profileURL(url.value)
+      warning.hidden=!invalid
+      url.setAttribute('aria-invalid',String(invalid))
+      name.placeholder=profileName(url.value)||'GitHub'
+    }
+    validate()
+    name.oninput=url.oninput=()=>{
+      item.label=name.value
+      item.url=url.value
+      validate()
+      persist()
+      schedulePreview()
+    }
+    row.querySelector('button').onclick=()=>{
+      state.links.splice(i,1)
+      renderProfiles()
+      persist()
+      renderPreview()
+    }
+    host.append(row)
+  })
+}
+$('addProfile').onclick=()=>{
+  state.links.push({label:'',url:''})
+  renderProfiles()
+  $('profiles').lastElementChild.querySelector('input').focus()
+}
+
 function buildResumeHTML(data,tpl){
   const details=[data.email,data.phone,data.location].map(x=>x.trim()).filter(Boolean)
-  const links=data.links.split(/[·|]/).map(x=>x.trim()).filter(Boolean)
-  const contact=[...details,...links]
-  const spans=items=>items.map(c=>`<span>${esc(c)}</span>`).join('')
+  const links=profilesOf(data).map(profileHTML).filter(Boolean)
+  const contact=[...details.map(esc),...links]
+  const spans=items=>items.map(c=>`<span>${c}</span>`).join('')
   const contactHTML=tpl==='classic'&&links.length
-    ?spans(details)+`<span class="profiles profile">${spans(links)}</span>`
+    ?spans(details.map(esc))+`<span class="profiles profile">${spans(links)}</span>`
     :spans(contact)
   const edu=data.education.filter(e=>e.degree||e.school||e.dates||e.gpa)
   const proj=data.projects.filter(x=>x.title||x.bullets||x.stack)
@@ -421,7 +500,7 @@ function openTemplateGallery(){
   const filters=$('tplFilters')
   filters.replaceChildren()
   grid.replaceChildren()
-  const hasDetails=state.custom?.length||simpleFields.some(key=>state[key])||
+  const hasDetails=state.links.some(item=>item.label||item.url)||state.custom?.length||simpleFields.some(key=>state[key])||
     [state.education,state.projects,state.experience].some(items=>items.some(item=>Object.values(item).some(Boolean)))
   const data=hasDetails?state:sampleData()
   $('tplTitle').nextElementSibling.textContent=hasDetails
@@ -436,7 +515,9 @@ function openTemplateGallery(){
     btn.innerHTML=`<div class="tpl-thumb" aria-hidden="true"></div>
       <div class="tpl-meta"><strong>${esc(tpl.name)}</strong><span>${active?'✓ Selected':esc(tpl.tag)}</span></div>
       <p>${esc(tpl.desc)}</p>`
-    btn.firstElementChild.append(compose(data,tpl.id,true)[0])
+    const sample=compose(data,tpl.id,true)[0]
+    for(const link of sample.querySelectorAll('a'))link.removeAttribute('href')
+    btn.firstElementChild.append(sample)
     btn.onclick=()=>{
       state.template=tpl.id
       arrangeEditor()
@@ -503,7 +584,7 @@ function renderRepeat(containerId,listKey,fields,labelPrefix){
   })
 }
 
-const simpleFields=['name','role','email','phone','location','links','summary','skills','achievements']
+const simpleFields=['name','role','email','phone','location','summary','skills','achievements']
 for(const id of simpleFields){
   $(id).value=state[id]||''
   $(id).oninput=()=>{state[id]=$(id).value;persist();schedulePreview()}
@@ -528,6 +609,7 @@ const expFields=[
 ]
 
 function syncAll(){
+  renderProfiles()
   arrangeEditor()
   for(const id of simpleFields)$(id).value=state[id]||''
   renderRepeat('eduList','education',eduFields,'Education')

@@ -88,8 +88,13 @@
           <label>Email<input id="email" type="email" placeholder="aarav@example.com"></label>
           <label>Phone<input id="phone" placeholder="+91 98765 43210"></label>
           <label>Location<input id="location" placeholder="Bengaluru, IN"></label>
-          <label>Links (GitHub / LinkedIn)<input id="links" placeholder="github.com/aarav · linkedin.com/in/aarav"></label>
         </div>
+        <div class="card-head links-head">
+          <h2>Profile links</h2>
+          <button type="button" class="btn-add" id="addProfile">+ Add link</button>
+        </div>
+        <div id="profiles"></div>
+        <small class="profile-hint">Paste your GitHub, LinkedIn, LeetCode or portfolio URL. The name becomes a clickable link in the PDF.</small>
       </div>
 
       <div class="card" data-sec="summary">

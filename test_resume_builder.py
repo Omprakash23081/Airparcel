@@ -16,9 +16,36 @@ with sync_playwright() as pw:
     tab.reload()
     assert tab.input_value("#name") == "Test User"
 
+    # Simulate a resume created with the original, single-field link editor.
+    tab.evaluate("""() => {
+      const key='student-hub-resume-v1'
+      const draft=JSON.parse(localStorage.getItem(key))
+      draft.links='github.com/testprofile · https://www.linkedin.com/in/testprofile'
+      localStorage.setItem(key,JSON.stringify(draft))
+    }""")
+    tab.reload()
+    assert tab.locator('#paper a').all_text_contents() == ['GitHub','LinkedIn']
+    tab.click('#addProfile')
+    target = tab.locator('#profiles input[type=url]').last
+    target.fill('javascript:alert(1)')
+    tab.wait_for_selector('#profiles small:not([hidden])')
+    assert tab.locator('#paper a').count() == 2
+    target.fill('leetcode.com/u/testprofile/')
+    tab.wait_for_selector('#paper a[href*="leetcode.com"]')
+    tab.reload()
+    profiles = {
+        'GitHub':'https://github.com/testprofile',
+        'LinkedIn':'https://www.linkedin.com/in/testprofile',
+        'LeetCode':'https://leetcode.com/u/testprofile/'
+    }
     def check_pdf():
         count = tab.locator("#paper .sheet").count()
-        assert count == len(re.findall(rb"/Type /Page\b", tab.pdf(prefer_css_page_size=True)))
+        pdf = tab.pdf(prefer_css_page_size=True)
+        assert count == len(re.findall(rb"/Type /Page\b", pdf))
+        assert pdf.count(b'/Subtype /Link') >= 3
+        for label, href in profiles.items():
+            assert tab.locator(f'#paper a[href="{href}"]').text_content() == label
+            assert b'/URI (' + href.encode() + b')' in pdf, label
         assert tab.locator("#paper .paper").evaluate_all(
             "els => els.every(e => e.scrollWidth <= 794 && e.scrollHeight <= 1123)")
         return count
