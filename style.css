@@ -320,6 +320,7 @@ dialog summary{color:var(--link);font-size:15px}
     --link:#91bcff;--divider:#23334c;--dir-bg:#111a2b;--dir-border:#23334c;--dir-drag:#244778;--dir-drag-text:#eef4ff;
   }
   header,main{width:min(91%,460px);padding-inline:0}
+  header{margin-inline:auto}
   header{padding-block:18px 20px}
   main{margin-top:0}
   .header-actions{gap:8px}
